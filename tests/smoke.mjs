@@ -1,0 +1,203 @@
+// Kiểm thử toàn bộ luồng qua API. Chạy khi web đang bật: node tests/smoke.mjs
+// Lưu ý: tạo thêm 1 tài khoản, 3 đơn, 1 dịch vụ và vài ảnh thử trong database.
+import assert from 'node:assert/strict'
+
+const BASE = process.env.BASE ?? 'http://localhost:5080'
+
+async function call(method, path, { token, body, expect = 200 } = {}) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { ...(!(body instanceof FormData) && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
+    body: body instanceof FormData ? body : body && JSON.stringify(body),
+  })
+  const text = await res.text()
+  assert.equal(res.status, expect, `${method} ${path} -> ${res.status} ${text}`)
+  return text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text
+}
+
+const upload = (bytes) => { const form = new FormData(); form.append('file', new Blob([bytes]), 'anh.png'); return form }
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+const login = async (email, password) => (await call('POST', '/api/auth/login', { body: { email, password } })).token
+const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+const at = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return local(d) }
+
+const admin = await login('admin@giatui.vn', 'Admin@123')
+const staff = await login('nhanvien@giatui.vn', 'Staff@123')
+const email = `test${Date.now()}@example.com`
+const reg = await call('POST', '/api/auth/register', { body: { email, password: 'Test@123', fullName: 'Khách Test', phone: '0911222333', address: '1 Đường Test' } })
+const cus = reg.token
+assert.equal(reg.user.role, 'Customer')
+
+const services = await call('GET', '/api/services')
+const wash = services.find((s) => s.unit === 'kg' && s.estimatedHours === 24)
+const order = (extra) => ({ contactName: 'Khách Test', phone: '0911222333', address: '1 Đường Test', pickupAt: at(1, 9), deliveryAt: at(3, 9), paymentMethod: 'Cash', items: [{ serviceId: wash.id, quantity: 2 }], ...extra })
+
+// Kiểm tra dữ liệu đầu vào
+await call('POST', '/api/orders', { body: order(), expect: 401 })
+await call('POST', '/api/orders', { token: staff, body: order(), expect: 403 }) // nhân viên không tự đặt đơn
+await call('POST', '/api/orders', { token: cus, body: order({ pickupAt: at(-1, 9) }), expect: 400 })
+await call('POST', '/api/orders', { token: cus, body: order({ pickupAt: local(new Date(Date.now() + 10 * 60000)) }), expect: 400 }) // phải hẹn trước ít nhất 1 giờ
+await call('POST', '/api/orders', { token: cus, body: order({ deliveryAt: at(1, 10) }), expect: 400 })
+await call('POST', '/api/orders', { token: cus, body: order({ items: [{ serviceId: wash.id, quantity: -1 }] }), expect: 400 })
+await call('POST', '/api/orders', { token: cus, body: order({ items: [] }), expect: 400 })
+await call('POST', '/api/orders', { token: cus, body: order({ phone: '123' }), expect: 400 })
+
+const o = await call('POST', '/api/orders', { token: cus, body: order({ deliveryAt: at(3, 21) }) }) // đúng 21:00 hợp lệ
+const settings = await call('GET', '/api/settings')
+assert.equal(o.total, wash.price * 2 + settings.shippingFee)
+
+// Phân quyền: khách khác không xem được đơn, khách không được đổi trạng thái / vào trang admin
+const other = await login('khach@giatui.vn', 'Khach@123')
+await call('GET', `/api/orders/${o.id}`, { token: other, expect: 404 })
+await call('POST', `/api/orders/${o.id}/status`, { token: cus, body: { status: 'Received' }, expect: 403 })
+await call('GET', '/api/admin/stats', { token: staff, expect: 403 })
+await call('GET', '/api/admin/users', { token: cus, expect: 403 })
+
+// Quy trình xử lý đơn
+await call('POST', `/api/orders/${o.id}/report-transfer`, { token: cus, expect: 400 })
+await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Washing' }, expect: 400 })
+await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Received' } })
+await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Washing' }, expect: 400 }) // chưa cân
+await call('PUT', `/api/orders/${o.id}/items`, { token: staff, body: [], expect: 400 })
+await call('POST', `/api/orders/${o.id}/scale-photo`, { token: cus, body: upload(png), expect: 403 })
+await call('POST', `/api/orders/${o.id}/scale-photo`, { token: staff, body: upload('<script>'), expect: 400 })
+const photo = await call('POST', `/api/orders/${o.id}/scale-photo`, { token: staff, body: upload(png) })
+assert.equal((await fetch(BASE + photo.scalePhotoUrl)).headers.get('content-type'), 'image/png')
+assert.equal(photo.needsWeighing, true)
+await call('PUT', `/api/orders/${o.id}/items?inspection=${'x'.repeat(251)}`, { token: staff, body: [{ serviceId: wash.id, quantity: 12.5 }], expect: 400 })
+const weighed = await call('PUT', `/api/orders/${o.id}/items?inspection=${encodeURIComponent('Áo có vết ố')}`, { token: staff, body: [{ serviceId: wash.id, quantity: 12.5 }] })
+assert.ok(weighed.history.some((h) => h.note === 'Kiểm tra đồ: Áo có vết ố'))
+// Khách được báo trên web; không thấy thao tác của chính mình (kể cả sau khi đổi tên) hay đơn người khác
+await call('PUT', '/api/auth/me', { token: cus, body: { fullName: 'Khách Test Đổi Tên', phone: '0911222333', address: '1 Đường Test' } })
+assert.ok((await call('GET', '/api/orders/updates', { token: staff })).some((u) => u.orderId === o.id && u.note === 'Đặt đơn online')) // nhân viên được báo việc khách làm
+const updates = await call('GET', '/api/orders/updates', { token: cus })
+assert.ok(updates.some((u) => u.orderId === o.id && u.status === 'Quoted' && u.note.startsWith('Báo giá')))
+assert.ok(updates.every((u) => u.orderId === o.id && u.note !== 'Đặt đơn online'))
+await call('GET', '/api/orders/trips', { token: cus, expect: 403 })
+assert.equal(weighed.total, wash.price * 12.5) // vượt mức miễn phí giao nhận
+assert.equal(weighed.needsWeighing, false)
+assert.equal(weighed.status, 'Quoted') // chờ khách đồng ý giá
+assert.equal(weighed.items[0].estimatedQuantity, 2) // giữ lại số khách ước tính để đối chiếu
+const pay = { status: 'Paid', method: 'Transfer', amount: weighed.total }
+const cash = { ...pay, method: 'Cash' }
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: pay, expect: 400 }) // chưa bắt đầu giặt
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: cash, expect: 400 })
+await call('POST', `/api/orders/${o.id}/report-transfer`, { token: cus, expect: 400 })
+await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Washing' }, expect: 400 }) // phải chờ khách đồng ý
+await call('POST', `/api/orders/${o.id}/cancel`, { token: cus, expect: 400 }) // đồ đã ở tiệm: khách từ chối báo giá thay vì hủy
+await call('POST', `/api/orders/${o.id}/decision`, { token: other, body: { approve: true, amount: weighed.total }, expect: 404 })
+await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: true, amount: o.total }, expect: 400 }) // giá cũ, tiệm đã cân lại
+const approved = await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: true, amount: weighed.total } })
+assert.equal(approved.status, 'Washing')
+await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: false }, expect: 400 }) // đã giặt, không đổi ý được
+await call('POST', `/api/orders/${o.id}/scale-photo`, { token: staff, body: upload(png), expect: 400 })
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: cash, expect: 400 }) // tiền mặt chỉ thu khi giao
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: { ...pay, amount: o.total }, expect: 400 }) // số tiền cũ
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: { ...pay, status: 'Unpaid' }, expect: 400 }) // khách chưa báo chuyển
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: { ...pay, status: 99 }, expect: 400 })
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: { ...pay, status: '99' }, expect: 400 })
+await call('POST', `/api/orders/${o.id}/report-transfer`, { token: staff, expect: 403 }) // nhân viên không báo chuyển khoản hộ
+const reported = await call('POST', `/api/orders/${o.id}/report-transfer`, { token: cus })
+assert.equal(reported.paymentStatus, 'PendingConfirm')
+await call('PUT', `/api/orders/${o.id}/items`, { token: staff, body: [{ serviceId: wash.id, quantity: 1 }], expect: 400 })
+for (const status of ['Done', 'Delivering']) await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status } })
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: cash, expect: 400 }) // đang PendingConfirm không được thu tiền mặt
+await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Completed' }, expect: 400 })
+const before = await call('GET', '/api/admin/stats', { token: admin })
+await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: pay })
+const done = await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Completed' } })
+assert.equal(done.history.at(-1).status, 'Completed')
+const after = await call('GET', '/api/admin/stats', { token: admin })
+assert.equal(after.revenue - before.revenue, done.total)
+
+// Tiền mặt: thu lúc giao đồ rồi mới hoàn thành
+const c = await call('POST', '/api/orders', { token: cus, body: order() })
+const step = (status, expect) => call('POST', `/api/orders/${c.id}/status`, { token: staff, body: { status }, expect })
+await step('Received')
+const cw = await call('PUT', `/api/orders/${c.id}/items`, { token: staff, body: [{ serviceId: wash.id, quantity: 3 }] })
+await call('POST', `/api/orders/${c.id}/decision`, { token: staff, body: { approve: true, amount: cw.total } }) // khách đồng ý qua điện thoại
+for (const status of ['Done', 'Delivering']) await step(status)
+// Khách vắng nhà: đơn quay về chờ giao lại, khách đổi giờ giao
+await call('POST', `/api/orders/${c.id}/delivery-failed`, { token: cus, body: { note: 'x' }, expect: 403 })
+await call('POST', `/api/orders/${c.id}/delivery-failed`, { token: staff, body: { note: '' }, expect: 400 })
+const failed = await call('POST', `/api/orders/${c.id}/delivery-failed`, { token: staff, body: { note: 'Khách vắng nhà' } })
+assert.equal(failed.status, 'Done')
+assert.ok((await call('GET', '/api/orders/trips', { token: staff })).find((t) => t.id === c.id).redeliver)
+assert.ok((await call('GET', '/api/orders/updates', { token: cus })).some((u) => u.note.startsWith('Giao không thành công: Khách vắng nhà')))
+await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(2, 22) }, expect: 400 }) // ngoài giờ
+await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(-1, 9) }, expect: 400 })
+assert.equal((await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(2, 18) } })).deliveryAt, at(2, 18))
+await step('Delivering')
+await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(3, 18) }, expect: 400 }) // đang giao
+const trip = (await call('GET', '/api/orders/trips', { token: staff })).find((t) => t.id === c.id)
+assert.equal(trip.address, '1 Đường Test')
+const collected = await call('POST', `/api/orders/${c.id}/payment`, { token: staff, body: { status: 'Paid', method: 'Cash', amount: cw.total } })
+assert.equal(collected.paymentMethod, 'Cash')
+await step('Completed')
+assert.ok(!(await call('GET', '/api/orders/trips', { token: staff })).some((t) => t.id === c.id))
+
+// Đơn không tính ký: đếm đúng thì giặt luôn, đếm khác thì chờ khách xác nhận
+const shoe = services.find((s) => s.unit === 'đôi')
+const pair = (q) => call('POST', '/api/orders', { token: cus, body: order({ deliveryAt: at(4, 9), items: [{ serviceId: shoe.id, quantity: q }] }) })
+const p1 = await pair(1)
+await call('POST', `/api/orders/${p1.id}/status`, { token: staff, body: { status: 'Received' } })
+assert.equal((await call('PUT', `/api/orders/${p1.id}/items`, { token: staff, body: [{ serviceId: shoe.id, quantity: 1 }] })).status, 'Washing')
+const p2 = await pair(1)
+await call('POST', `/api/orders/${p2.id}/status`, { token: staff, body: { status: 'Received' } })
+assert.equal((await call('PUT', `/api/orders/${p2.id}/items`, { token: staff, body: [{ serviceId: shoe.id, quantity: 2 }] })).status, 'Quoted')
+
+// Khách hủy đơn mới
+const o2 = await call('POST', '/api/orders', { token: cus, body: order() })
+assert.equal((await call('POST', `/api/orders/${o2.id}/cancel`, { token: cus })).status, 'Cancelled')
+
+// Khách không đồng ý báo giá: tiệm trả lại đồ rồi đóng đơn, không thu tiền
+const r = await call('POST', '/api/orders', { token: cus, body: order() })
+await call('POST', `/api/orders/${r.id}/status`, { token: staff, body: { status: 'Received' } })
+await call('POST', `/api/orders/${r.id}/status`, { token: staff, body: { status: 'Quoted' }, expect: 400 }) // phải nhập cân
+await call('POST', `/api/orders/${r.id}/decision`, { token: cus, body: { approve: true }, expect: 400 }) // chưa có báo giá
+const rq = await call('PUT', `/api/orders/${r.id}/items`, { token: staff, body: [{ serviceId: wash.id, quantity: 6 }] })
+const rejected = await call('POST', `/api/orders/${r.id}/decision`, { token: cus, body: { approve: false, note: 'Giá cao', amount: rq.total } })
+assert.equal(rejected.status, 'Returning')
+assert.ok(rejected.history.at(-1).note.includes('Giá cao'))
+await call('POST', `/api/orders/${r.id}/report-transfer`, { token: cus, expect: 400 })
+await call('POST', `/api/orders/${r.id}/status`, { token: staff, body: { status: 'Washing' }, expect: 400 })
+assert.equal((await call('POST', `/api/orders/${r.id}/status`, { token: staff, body: { status: 'Cancelled' } })).status, 'Cancelled')
+
+// Tiệm không nhận giặt sau khi kiểm tra: cũng trả lại đồ
+const n = await call('POST', '/api/orders', { token: cus, body: order() })
+await call('POST', `/api/orders/${n.id}/status`, { token: staff, body: { status: 'Cancelled' }, expect: 400 }) // hủy qua nút hủy
+await call('POST', `/api/orders/${n.id}/status`, { token: staff, body: { status: 'Received' } })
+await call('POST', `/api/orders/${n.id}/cancel`, { token: cus, expect: 400 })
+assert.equal((await call('POST', `/api/orders/${n.id}/cancel?reason=${encodeURIComponent('Đồ rách nặng')}`, { token: staff })).status, 'Returning')
+
+// Tìm kiếm và phân trang
+const found = await call('GET', `/api/orders?q=${o.code}`, { token: staff })
+assert.equal(found.items[0].id, o.id)
+const foundUser = await call('GET', `/api/admin/users?q=${encodeURIComponent(`  ${email}  `)}`, { token: admin })
+assert.equal(foundUser.length, 1)
+const mine = await call('GET', '/api/orders', { token: cus })
+assert.equal(mine.total, 7)
+
+// Quản lý dịch vụ
+const body = { name: 'DV thử', category: 'Test', unit: 'cái', price: 5000, estimatedHours: 5, isActive: true }
+await call('POST', '/api/services', { token: staff, body, expect: 403 })
+await call('POST', '/api/services/image', { token: staff, body: upload(png), expect: 403 })
+await call('POST', '/api/services/image', { token: admin, body: upload('khong phai anh'), expect: 400 })
+const { url } = await call('POST', '/api/services/image', { token: admin, body: upload(png) })
+await call('POST', '/api/services', { token: admin, body: { ...body, imageUrl: 'https://example.com/a.png' }, expect: 400 })
+const created = await call('POST', '/api/services', { token: admin, body: { ...body, imageUrl: url } })
+assert.equal(created.imageUrl, url)
+await call('PUT', `/api/services/${created.id}`, { token: admin, body: { ...body, price: -1 }, expect: 400 })
+await call('DELETE', `/api/services/${created.id}`, { token: admin })
+
+// Khóa tài khoản có hiệu lực ngay với token cũ
+await call('PUT', `/api/admin/users/${reg.user.id}`, { token: admin, body: { role: 'Customer', isActive: false } })
+await call('GET', '/api/orders', { token: cus, expect: 401 })
+await call('POST', '/api/auth/login', { body: { email, password: 'Test@123' }, expect: 400 })
+
+// Gợi ý gói giặt
+const tip = await call('POST', '/api/suggest', { body: { itemType: 'giày', material: 'da' } })
+assert.ok(services.find((s) => s.id === tip.suggestions[0].serviceId).tags.includes('da'))
+
+await call('GET', '/api/khong-co', { expect: 404 })
+console.log(`OK - tất cả kiểm tra đạt (gợi ý dùng nguồn: ${tip.source})`)

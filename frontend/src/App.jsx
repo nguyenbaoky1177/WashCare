@@ -1,0 +1,200 @@
+import { startTransition, useEffect, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useApp } from './context.jsx'
+import Bell from './Bell.jsx'
+import { ROLE } from './format.js'
+import { Login, Profile, Register } from './pages/Account.jsx'
+import Checkout from './pages/Checkout.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Home from './pages/Home.jsx'
+import OrderDetail from './pages/OrderDetail.jsx'
+import Orders from './pages/Orders.jsx'
+import Services from './pages/Services.jsx'
+import Trips from './pages/Trips.jsx'
+import Users from './pages/Users.jsx'
+import { Avatar, Empty, useFetch } from './ui.jsx'
+
+function Guard({ roles, fallback = '/', children }) {
+  const { user } = useApp()
+  const location = useLocation()
+  if (!user) return <Navigate to="/dang-nhap" state={{ from: location.pathname }} replace />
+  if (roles && !roles.includes(user.role)) return <Navigate to={fallback} replace />
+  return children
+}
+
+function useLogout() {
+  const { signOut, setCart } = useApp()
+  const navigate = useNavigate()
+  return () => {
+    navigate('/', { replace: true })
+    startTransition(() => {
+      signOut()
+      setCart({})
+    })
+  }
+}
+
+const Brand = ({ name, onClick }) => (
+  <Link className="navbar-brand text-decoration-none" to="/" onClick={onClick}>
+    <span className="brand-mark"><i className="bi bi-droplet-fill" aria-hidden="true" /></span>{name}
+  </Link>
+)
+
+/** Thanh trên cùng cho khách. */
+function Topbar({ name }) {
+  const { user, cart } = useApp()
+  const logout = useLogout()
+  const [open, setOpen] = useState(false)
+  const count = Object.keys(cart).length
+  const close = () => setOpen(false)
+  const link = (to, text) => <li className="nav-item"><NavLink className="nav-link" to={to} end onClick={close}>{text}</NavLink></li>
+  return (
+    <nav className="navbar navbar-expand-lg sticky-top topbar">
+      <div className="container">
+        <Brand name={name} onClick={close} />
+        {user?.role === 'Customer' && <Bell key={user.id} />}
+        <button className="navbar-toggler btn-icon border-0" type="button" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(!open)}><i className={`bi bi-${open ? 'x-lg' : 'list'} fs-3`} aria-hidden="true" /></button>
+        <div className={`collapse navbar-collapse ${open ? 'show' : ''}`}>
+          <ul className="navbar-nav mx-auto gap-lg-1">
+            {link('/', 'Dịch vụ')}
+            {link('/dat-don', <>Đặt đơn{count > 0 && <span className="badge-count" key={count}>{count}</span>}</>)}
+            {user && link('/don-hang', 'Đơn của tôi')}
+          </ul>
+          <div className="d-flex flex-wrap align-items-center gap-2 py-2 py-lg-0">
+            {user ? <>
+              <NavLink className="user-chip" to="/tai-khoan" onClick={close}><Avatar name={user.fullName} /><span>{user.fullName}<small>{ROLE[user.role]}</small></span></NavLink>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { close(); logout() }}><i className="bi bi-box-arrow-right fs-5" /></button>
+            </> : <>
+              <Link className="btn btn-ghost" to="/dang-nhap" onClick={close}>Đăng nhập</Link>
+              <Link className="btn btn-primary" to="/dang-ky" onClick={close}>Đăng ký<i className="bi bi-arrow-right" aria-hidden="true" /></Link>
+            </>}
+          </div>
+        </div>
+      </div>
+    </nav>
+  )
+}
+
+/** Khung làm việc có thanh bên cho nhân viên và quản trị. */
+function Shell({ name, children }) {
+  const { user } = useApp()
+  const logout = useLogout()
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+  const link = (to, icon, text) => <NavLink className="side-link" to={to} end={to === '/'} onClick={close}><i className={`bi bi-${icon}`} aria-hidden="true" />{text}</NavLink>
+  return (
+    <div className="shell">
+      <aside className={`sidebar ${open ? 'open' : ''}`}>
+        <Brand name={name} onClick={close} />
+        <nav aria-label="Vận hành">
+          <div className="side-label">Vận hành</div>
+          {link('/don-hang', 'inboxes', 'Xử lý đơn')}
+          {link('/giao-nhan', 'truck', 'Giao nhận')}
+          {link('/', 'grid', 'Dịch vụ')}
+        </nav>
+        {user.role === 'Admin' && (
+          <nav aria-label="Quản trị">
+            <div className="side-label">Quản trị</div>
+            {link('/quan-tri/thong-ke', 'bar-chart-line', 'Thống kê')}
+            {link('/quan-tri/dich-vu', 'tags', 'Bảng giá')}
+            {link('/quan-tri/tai-khoan', 'people', 'Tài khoản')}
+          </nav>
+        )}
+        <div className="side-user">
+          <Avatar name={user.fullName} />
+          <Link to="/tai-khoan" onClick={close} className="text-truncate">{user.fullName}<small>{ROLE[user.role]}</small></Link>
+          <button type="button" aria-label="Đăng xuất" title="Đăng xuất" onClick={logout}><i className="bi bi-box-arrow-right" /></button>
+        </div>
+      </aside>
+      {open && <button type="button" className="side-backdrop" aria-label="Đóng menu" onClick={close} />}
+      <div className="shell-main">
+        <div className="shell-bar topbar">
+          <span className="d-lg-none"><Brand name={name} /></span>
+          <Bell key={user.id} />
+          <button type="button" className="btn btn-ghost btn-icon d-lg-none" aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)}><i className="bi bi-list fs-3" /></button>
+        </div>
+        <main className="shell-content">{children}</main>
+      </div>
+    </div>
+  )
+}
+
+function Footer({ name, shop }) {
+  const { user } = useApp()
+  return (
+    <footer className="site-footer pt-5 pb-4 small">
+      <div className="container">
+        <div className="row g-4">
+          <div className="col-lg-4">
+            <Brand name={name} />
+            <p className="mt-3 mb-0" style={{ maxWidth: 320 }}>Dịch vụ giặt sấy, giặt hấp, giặt giày và đồ gia dụng, thu gom và giao trả tận nơi.</p>
+          </div>
+          <nav className="col-sm-4 col-lg-2" aria-label="Liên kết cuối trang">
+            <h2>Khám phá</h2>
+            <ul className="list-unstyled d-grid gap-2 mb-0">
+              <li><Link to="/">Dịch vụ & bảng giá</Link></li>
+              <li><Link to="/dat-don">Đặt đơn</Link></li>
+              <li>{user ? <Link to="/don-hang">Đơn của tôi</Link> : <Link to="/dang-nhap">Đăng nhập</Link>}</li>
+            </ul>
+          </nav>
+          <div className="col-sm-4 col-lg-4">
+            <h2>Liên hệ</h2>
+            {shop?.shopAddress && <p className="mb-2"><i className="bi bi-geo-alt me-2" />{shop.shopAddress}</p>}
+            {shop?.shopPhone && <p className="mb-0"><i className="bi bi-telephone me-2" /><a href={`tel:${shop.shopPhone}`}>{shop.shopPhone}</a></p>}
+          </div>
+          <div className="col-sm-4 col-lg-2">
+            <h2>Giờ mở cửa</h2>
+            <p className="mb-0"><i className="bi bi-clock me-2" />7:00 – 21:00<br />Tất cả các ngày</p>
+          </div>
+        </div>
+        <div className="border-top border-secondary border-opacity-25 mt-4 pt-3">© {new Date().getFullYear()} {name}</div>
+      </div>
+    </footer>
+  )
+}
+
+export default function App() {
+  const { user } = useApp()
+  const { pathname } = useLocation()
+  const { data: shop } = useFetch(`/settings?p=${pathname}`)
+  const name = shop?.shopName ?? 'WashCare'
+  const staff = user && user.role !== 'Customer'
+  const admin = (el) => <Guard roles={['Admin']}>{el}</Guard>
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' }) // không return: trình duyệt mới trả về Promise
+  }, [pathname])
+
+  const routes = (
+    <div className="page" key={`${user?.id ?? 0}${pathname}`}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/dang-nhap" element={<Login />} />
+        <Route path="/quen-mat-khau" element={<Login initialForgot />} />
+        <Route path="/dang-ky" element={<Register />} />
+        <Route path="/dat-don" element={<Guard roles={['Customer']} fallback="/don-hang"><Checkout /></Guard>} />
+        <Route path="/don-hang" element={<Guard><Orders /></Guard>} />
+        <Route path="/don-hang/:id" element={<Guard><OrderDetail /></Guard>} />
+        <Route path="/giao-nhan" element={<Guard roles={['Staff', 'Admin']}><Trips /></Guard>} />
+        <Route path="/tai-khoan" element={<Guard><Profile /></Guard>} />
+        <Route path="/quan-tri/thong-ke" element={admin(<Dashboard />)} />
+        <Route path="/quan-tri/dich-vu" element={admin(<Services />)} />
+        <Route path="/quan-tri/tai-khoan" element={admin(<Users />)} />
+        <Route path="*" element={<Empty icon="compass" title="404 · Không tìm thấy trang" text="Đường dẫn bạn mở không tồn tại."><Link className="btn btn-primary" to="/">Về trang chủ</Link></Empty>} />
+      </Routes>
+    </div>
+  )
+
+  if (staff) return <Shell name={name}>{routes}</Shell>
+  return (
+    <>
+      <Topbar name={name} />
+      <main className="container py-4 flex-grow-1">{routes}</main>
+      <Footer name={name} shop={shop} />
+    </>
+  )
+}

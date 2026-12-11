@@ -1,0 +1,6 @@
+bin/
+obj/
+jwt.key
+wwwroot/
+uploads/
+private_uploads/

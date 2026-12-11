@@ -1,0 +1,163 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace GiatUi.Api.Data;
+
+public enum Role { Customer, Staff, Admin }
+// Lưu dạng chuỗi nên thêm giá trị không ảnh hưởng dữ liệu cũ. Quoted: tiệm đã cân/đếm, chờ khách đồng ý giá.
+// Returning: khách không đồng ý (hoặc tiệm không nhận giặt), đang trả lại đồ.
+public enum OrderStatus { Pending, Received, Quoted, Washing, Done, Delivering, Completed, Cancelled, Returning, Returned }
+public enum PaymentMethod { Cash, Transfer }
+public enum PaymentStatus { Unpaid, PendingConfirm, Paid }
+
+public class User
+{
+    public int Id { get; set; }
+    [MaxLength(100)] public string FullName { get; set; } = "";
+    [MaxLength(150)] public string Email { get; set; } = "";
+    [MaxLength(15)] public string Phone { get; set; } = "";
+    [MaxLength(250)] public string Address { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public Role Role { get; set; }
+    public bool IsActive { get; set; } = true;
+    /// <summary>Tăng lên khi đổi mật khẩu để vô hiệu token cũ.</summary>
+    public int TokenVersion { get; set; }
+    /// <summary>FCM device token cho Push Notification trên App Flutter.</summary>
+    [MaxLength(300)] public string DeviceToken { get; set; } = "";
+    /// <summary>Mã OTP đặt lại mật khẩu (6 chữ số, hết hạn sau 15 phút).</summary>
+    [MaxLength(10)] public string ResetCode { get; set; } = "";
+    public DateTime? ResetCodeExpiresAt { get; set; }
+    /// <summary>ID mục lịch sử đơn mới nhất mà người dùng đã xem trên chuông thông báo.</summary>
+    public int LastSeenHistoryId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+public class Service
+{
+    public int Id { get; set; }
+    [MaxLength(100)] public string Name { get; set; } = "";
+    [MaxLength(50)] public string Category { get; set; } = "";
+    [MaxLength(500)] public string Description { get; set; } = "";
+    [MaxLength(20)] public string Unit { get; set; } = "kg";
+    public decimal Price { get; set; }
+    public int EstimatedHours { get; set; } = 24;
+    /// <summary>Từ khóa chất liệu/loại đồ, cách nhau bằng dấu phẩy (dùng cho gợi ý).</summary>
+    [MaxLength(300)] public string Tags { get; set; } = "";
+    [MaxLength(10)] public string Icon { get; set; } = "🧺";
+    [MaxLength(200)] public string ImageUrl { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    /// <summary>Thời điểm áp dụng đơn giá hiện tại.</summary>
+    public DateTime PriceEffectiveFrom { get; set; } = DateTime.Now;
+}
+
+public class Order
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public User? Customer { get; set; }
+    /// <summary>Nhân viên / shipper đang nhận phụ trách chuyến lấy hoặc giao đơn này.</summary>
+    public int? AssignedStaffId { get; set; }
+    [MaxLength(100)] public string AssignedStaffName { get; set; } = "";
+    [MaxLength(100)] public string ContactName { get; set; } = "";
+    [MaxLength(15)] public string Phone { get; set; } = "";
+    [MaxLength(250)] public string Address { get; set; } = "";
+    /// <summary>Thời điểm thu gom và giao trả theo giờ địa phương của tiệm.</summary>
+    public DateTime PickupAt { get; set; }
+    public DateTime DeliveryAt { get; set; }
+    /// <summary>Thời điểm dự kiến mang trả lại đồ khi khách không đồng ý báo giá hoặc tiệm không nhận giặt.</summary>
+    public DateTime? ReturnAt { get; set; }
+    /// <summary>Đơn khách mang trực tiếp ra quầy (không thu gom tận nơi, phí ship = 0).</summary>
+    public bool IsWalkIn { get; set; }
+    /// <summary>Số lần đến lấy đồ nhưng khách vắng nhà / không nghe máy.</summary>
+    public int PickupFailCount { get; set; }
+    /// <summary>Số lần giao không thành công (khách vắng nhà, không nghe máy...).</summary>
+    public int DeliveryFailCount { get; set; }
+    [MaxLength(500)] public string Note { get; set; } = "";
+    public OrderStatus Status { get; set; }
+    public PaymentMethod PaymentMethod { get; set; }
+    public PaymentStatus PaymentStatus { get; set; }
+    public DateTime? PaidAt { get; set; }
+    public decimal Subtotal { get; set; }
+    public decimal ShippingFee { get; set; }
+    /// <summary>Phí giao nhận và ngưỡng miễn phí tại thời điểm đặt đơn.</summary>
+    public decimal? AppliedShippingFee { get; set; }
+    public decimal? AppliedFreeShipFrom { get; set; }
+    /// <summary>Ưu đãi giảm giá khách hàng thân thiết đã áp dụng.</summary>
+    public decimal LoyaltyDiscount { get; set; }
+    [MaxLength(200)] public string LoyaltyNote { get; set; } = "";
+    public decimal Total { get; set; }
+    /// <summary>Lúc tiệm cân đồ tính theo kg; trước đó tổng tiền chỉ là tạm tính.</summary>
+    public DateTime? WeighedAt { get; set; }
+    /// <summary>Tổng số món quần áo đếm được khi kiểm tra tại tiệm (đối chiếu chống thiếu đồ).</summary>
+    public int? ItemCount { get; set; }
+    [MaxLength(200)] public string ScalePhotoUrl { get; set; } = "";
+    /// <summary>Ảnh bằng chứng lúc giao trả đồ cho khách (Proof of Delivery).</summary>
+    [MaxLength(200)] public string DeliveryPhotoUrl { get; set; } = "";
+    /// <summary>Đánh giá sao và góp ý của khách sau khi hoàn thành.</summary>
+    public int? Rating { get; set; }
+    [MaxLength(500)] public string ReviewNote { get; set; } = "";
+    public DateTime? ReviewedAt { get; set; }
+    /// <summary>Khiếu nại / sự cố và xử lý bồi hoàn.</summary>
+    [MaxLength(50)] public string ComplaintType { get; set; } = "";
+    [MaxLength(500)] public string ComplaintNote { get; set; } = "";
+    [MaxLength(30)] public string ComplaintStatus { get; set; } = "";
+    [MaxLength(500)] public string ComplaintResolution { get; set; } = "";
+    public decimal CompensationAmount { get; set; }
+    public DateTime? ComplaintAt { get; set; }
+    public DateTime? ComplaintResolvedAt { get; set; }
+    /// <summary>Hoàn tiền (nếu khách đã chuyển khoản rồi phát sinh hủy / điều chỉnh).</summary>
+    public decimal RefundAmount { get; set; }
+    [MaxLength(300)] public string RefundNote { get; set; } = "";
+    public DateTime? RefundedAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    /// <summary>Khóa chống tạo trùng đơn hàng khi mạng chập chờn (Idempotency-Key).</summary>
+    [MaxLength(64)] public string? IdempotencyKey { get; set; }
+    [Timestamp] public byte[] RowVersion { get; set; } = [];
+    public List<OrderItem> Items { get; set; } = [];
+    public List<OrderHistory> History { get; set; } = [];
+
+    public string Code => $"GU{Id:D5}";
+}
+
+public class OrderItem
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public int ServiceId { get; set; }
+    public Service? Service { get; set; }
+    // Lưu lại tên và giá tại thời điểm đặt: đổi bảng giá không làm đổi đơn cũ.
+    [MaxLength(100)] public string ServiceName { get; set; } = "";
+    [MaxLength(20)] public string Unit { get; set; } = "";
+    public decimal UnitPrice { get; set; }
+    public decimal Quantity { get; set; }
+    /// <summary>Số lượng khách khai lúc đặt, giữ lại để đối chiếu.</summary>
+    public decimal EstimatedQuantity { get; set; }
+}
+
+public class OrderHistory
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public OrderStatus Status { get; set; }
+    [MaxLength(300)] public string Note { get; set; } = "";
+    [MaxLength(100)] public string ChangedBy { get; set; } = "";
+    public int? ChangedByUserId { get; set; }
+    public DateTime At { get; set; } = DateTime.Now;
+}
+
+public class ShopSettings
+{
+    public int Id { get; set; }
+    [MaxLength(100)] public string ShopName { get; set; } = "";
+    [MaxLength(15)] public string ShopPhone { get; set; } = "";
+    [MaxLength(250)] public string ShopAddress { get; set; } = "";
+    public decimal ShippingFee { get; set; }
+    public decimal FreeShipFrom { get; set; }
+    [MaxLength(20)] public string BankCode { get; set; } = "";
+    [MaxLength(30)] public string BankAccountNo { get; set; } = "";
+    [MaxLength(100)] public string BankAccountName { get; set; } = "";
+    [MaxLength(15)] public string MomoPhone { get; set; } = "";
+    /// <summary>Ưu đãi khách thân thiết: cứ đủ N đơn hoàn thành được giảm tiền ở đơn tiếp theo.</summary>
+    public int LoyaltyEveryOrders { get; set; } = 10;
+    public decimal LoyaltyDiscountAmount { get; set; } = 15000;
+    [MaxLength(500)] public string CompensationPolicy { get; set; } = "Tiệm cam kết kiểm đếm kỹ và bồi hoàn đến 100% giá trị đơn hoặc thỏa thuận đền bù khi xảy ra thiếu đồ, hư hại do lỗi quy trình giặt ủi.";
+}

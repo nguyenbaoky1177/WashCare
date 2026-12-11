@@ -1,0 +1,203 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { api } from '../api.js'
+import { useApp } from '../context.jsx'
+import { dateTime, localInput, METHOD, money, quantityStep } from '../format.js'
+import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage, useFetch } from '../ui.jsx'
+
+const OPEN = 7
+const CLOSE = 21
+const BAGS = [[3, 'Túi nhỏ', 'khoảng 12 áo thun'], [5, 'Túi vừa', 'đồ một người mỗi tuần'], [8, 'Túi lớn', 'đồ cả gia đình']]
+const METHODS = [['Cash', 'cash-coin', 'Tiền mặt', 'Trả khi nhận lại đồ sạch'], ['Transfer', 'qr-code', 'Chuyển khoản', 'Quét QR sau khi bạn đồng ý báo giá']]
+
+/** Thời điểm sớm nhất >= date nằm trong giờ mở cửa. */
+function inOpenHours(date) {
+  const d = new Date(date)
+  if (d.getHours() > CLOSE || (d.getHours() === CLOSE && d.getMinutes() > 0)) { d.setDate(d.getDate() + 1); d.setHours(OPEN, 0, 0, 0) }
+  else if (d.getHours() < OPEN) d.setHours(OPEN, 0, 0, 0)
+  return d
+}
+
+function Quantity({ service, value, onChange }) {
+  const min = quantityStep(service.unit)
+  const jump = service.unit === 'kg' ? 0.5 : 1
+  const nudge = (delta) => onChange(Math.min(100, Math.max(min, Math.round(((Number(value) || 0) + delta) * 10) / 10)))
+  return (
+    <div className="stepper">
+      <button type="button" aria-label={`Giảm ${service.name}`} disabled={Number(value) <= min} onClick={() => nudge(-jump)}><i className="bi bi-dash-lg" /></button>
+      <input type="number" form="order" aria-label={`Số lượng ${service.name}`} required min={min} max={100} step={min} value={value} onChange={(e) => onChange(e.target.value)} />
+      <span>{service.unit}</span>
+      <button type="button" aria-label={`Tăng ${service.name}`} disabled={Number(value) >= 100} onClick={() => nudge(jump)}><i className="bi bi-plus-lg" /></button>
+    </div>
+  )
+}
+
+export default function Checkout() {
+  const { user, cart, setQty, setCart, notify } = useApp()
+  const { data: services, error } = useFetch('/services')
+  const { data: shop } = useFetch('/settings')
+  const { data: loyalty } = useFetch('/auth/loyalty')
+  const navigate = useNavigate()
+  const [form, setForm] = useState(() => {
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    tomorrow.setHours(9, 0, 0, 0)
+    return { contactName: user.fullName, phone: user.phone, address: user.address, pickupAt: localInput(tomorrow), deliveryAt: '', note: '', paymentMethod: 'Cash' }
+  })
+  const bind = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
+  const [review, setReview] = useState(false)
+  const idemKey = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+
+  useEffect(() => {
+    if (!services) return
+    const valid = new Set(services.map((s) => String(s.id)))
+    const stale = Object.keys(cart).filter((id) => !valid.has(id))
+    if (stale.length > 0) setCart((c) => Object.fromEntries(Object.entries(c).filter(([id]) => valid.has(id))))
+  }, [services, cart, setCart])
+
+  if (user.role !== 'Customer') return <Navigate to="/don-hang" replace />
+  if (!services || !shop) return <Loading error={error} />
+  const lines = services.filter((s) => s.id in cart)
+  if (lines.length === 0) {
+    return <div className="card"><Empty icon="basket2" title="Bạn chưa chọn dịch vụ nào" text="Chọn ít nhất một gói giặt để bắt đầu đặt đơn."><Link className="btn btn-primary" to="/">Chọn dịch vụ</Link></Empty></div>
+  }
+
+  const amount = (s) => Math.round(s.price * (Number(cart[s.id]) || 0))
+  const subtotal = lines.reduce((sum, s) => sum + amount(s), 0)
+  const shipping = shop.freeShipFrom > 0 && subtotal >= shop.freeShipFrom ? 0 : shop.shippingFee
+  const loyaltyDiscount = loyalty?.eligible ? Math.min(loyalty.discountAmount, subtotal + shipping) : 0
+  const weighed = lines.some((s) => s.unit === 'kg')
+  const approx = weighed ? '≈ ' : ''
+  const hours = Math.max(...lines.map((s) => s.estimatedHours))
+  const typed = new Date(form.pickupAt)
+  // Đang gõ dở có thể ra ngày không hợp lệ (VD năm 20261).
+  const pickup = typed.getFullYear() < 9999 ? typed : new Date()
+  const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000)))
+  // Tự đề xuất giờ giao sớm nhất, người dùng có thể chọn muộn hơn.
+  const delivery = form.deliveryAt > earliest ? form.deliveryAt : earliest
+
+  const submit = async () => {
+    const order = await api('/orders', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idemKey.current },
+      body: { ...form, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
+    })
+    setCart({})
+    notify(`Đặt đơn ${order.code} thành công!`)
+    navigate(`/don-hang/${order.id}`)
+  }
+
+  return (
+    <>
+      <PageHead eyebrow="Đặt dịch vụ" title="Đặt đơn giặt ủi" text="Kiểm tra dịch vụ, hẹn giờ và chọn cách thanh toán." />
+      <div className="row g-4">
+        <div className="col-lg-8">
+          <div className="card mb-4"><div className="card-pad">
+            <CardTitle step="1" title="Dịch vụ đã chọn"><Link to="/" className="btn btn-soft btn-sm text-nowrap"><i className="bi bi-plus-lg" aria-hidden="true" />Thêm<span className="d-none d-sm-inline">dịch vụ</span></Link></CardTitle>
+            {weighed && <p className="note mb-1"><i className="bi bi-info-circle" aria-hidden="true" /><span><strong>Bạn không cần cân đồ trước.</strong> Chọn cỡ túi gần đúng để xem giá tạm tính; tiệm lấy đồ về cân, kiểm tra rồi báo giá chính xác cho bạn trên web trước khi giặt.</span></p>}
+            {lines.map((s) => (
+              <div className="line-item" key={s.id}>
+                <ServiceImage src={s.imageUrl} />
+                <div className="flex-grow-1" style={{ minWidth: 150 }}><strong>{s.name}</strong><div className="small text-secondary">{money(s.price)}/{s.unit}</div></div>
+                <Quantity service={s} value={cart[s.id]} onChange={(v) => setQty(s.id, v)} />
+                <strong className="line-total tnum text-end ms-auto">{s.unit === 'kg' && '≈ '}{money(amount(s))}</strong>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label={`Bỏ ${s.name}`} onClick={() => setQty(s.id, null)}><i className="bi bi-trash3" /></button>
+                {s.unit === 'kg' && (
+                  <div className="bags" role="group" aria-label={`Cỡ túi ước chừng cho ${s.name}`}>
+                    {BAGS.map(([kg, name, hint]) => <button type="button" className="bag" key={kg} aria-pressed={Number(cart[s.id]) === kg} onClick={() => setQty(s.id, kg)}><strong>{name} · ~{kg} kg</strong><small>{hint}</small></button>)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div></div>
+
+          <div className="card"><div className="card-pad">
+            <CardTitle step="2" title="Thu gom & giao trả" />
+            {/* Các ô thuộc form "order" ở cột bên phải. */}
+            <div className="row g-3">
+              <Field className="col-md-6" label="Người liên hệ" icon="person" form="order" required maxLength={100} {...bind('contactName')} />
+              <Field className="col-md-6" label="Số điện thoại" icon="telephone" form="order" required type="tel" pattern="0\d{9}" title="10 chữ số, bắt đầu bằng 0" {...bind('phone')} />
+              <Field className="col-12" label="Địa chỉ" icon="geo-alt" form="order" required maxLength={250} {...bind('address')} />
+              <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} />
+              <Field className="col-md-6" label="Giờ giao trả" form="order" type="datetime-local" required min={earliest} max="9998-12-31T23:59" {...bind('deliveryAt')} value={delivery} />
+              <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {OPEN}:00 đến {CLOSE}:00. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
+              <Field className="col-12" label="Ghi chú" as="textarea" form="order" rows={2} maxLength={500} placeholder="Vết bẩn cần lưu ý, cách liên hệ..." {...bind('note')} />
+            </div>
+          </div></div>
+        </div>
+
+        <div className="col-lg-4">
+          <div className="card sticky-side"><div className="card-pad">
+            <CardTitle step="3" title="Thanh toán" />
+            <fieldset className="choice-grid mb-2">
+              <legend className="visually-hidden">Phương thức thanh toán</legend>
+              {METHODS.map(([value, icon, title]) => (
+                <label className="choice" key={value}>
+                  <span className="icon-tile"><i className={`bi bi-${icon}`} aria-hidden="true" /></span>
+                  <strong className="small">{title}</strong>
+                  <input type="radio" className="form-check-input" name="method" form="order" checked={form.paymentMethod === value} onChange={() => setForm({ ...form, paymentMethod: value })} />
+                </label>
+              ))}
+            </fieldset>
+            <p className="small text-secondary mb-2">{METHODS.find(([v]) => v === form.paymentMethod)?.[3]}</p>
+            <div className="sum-row"><span className="text-secondary">Tiền dịch vụ</span><span className="tnum">{approx}{money(subtotal)}</span></div>
+            <div className="sum-row"><span className="text-secondary">Phí giao nhận</span>{shipping ? <span className="tnum">{money(shipping)}</span> : <span className="pill pill-success">Miễn phí</span>}</div>
+            {loyaltyDiscount > 0 && (
+              <div className="sum-row text-success fw-semibold"><span><i className="bi bi-gift me-1" aria-hidden="true" />Ưu đãi khách thân thiết</span><span className="tnum">-{money(loyaltyDiscount)}</span></div>
+            )}
+            {loyalty && loyalty.everyOrders > 0 && loyalty.discountAmount > 0 && !loyalty.eligible && (
+              <div className="small text-secondary mt-1"><i className="bi bi-award me-1 text-warning" aria-hidden="true" />Khách thân thiết: {loyalty.progress}/{loyalty.everyOrders} đơn hoàn thành (còn {loyalty.remaining} đơn để giảm {money(loyalty.discountAmount)}).</div>
+            )}
+            {shop.freeShipFrom > 0 && shipping > 0 && (
+              <div className="mt-2">
+                <div className="small mb-1">Thêm <strong>{money(shop.freeShipFrom - subtotal)}</strong> để được miễn phí giao nhận</div>
+                <div className="progress-thin"><span style={{ width: `${(subtotal / shop.freeShipFrom) * 100}%` }} /></div>
+              </div>
+            )}
+            <div className="sum-total mb-2"><strong>{weighed ? 'Tạm tính' : 'Tổng cộng'}</strong><span className="pay-amount tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</span></div>
+            <p className="small text-secondary mb-2">{weighed ? 'Giá chính xác chốt sau khi tiệm cân đồ.' : 'Tiệm đếm lại khi nhận đồ và gửi báo giá.'}</p>
+            {/* Trình duyệt kiểm tra các ô trước, rồi mới mở bảng xem lại. */}
+            <Form id="order" onSubmit={async () => setReview(true)} submit={<><i className="bi bi-card-checklist" aria-hidden="true" />Xem lại & đặt đơn</>} buttonClass="btn btn-primary btn-lg w-100" />
+          </div></div>
+        </div>
+      </div>
+
+      <div className="checkout-mobile-bar d-lg-none">
+        <div className="d-flex align-items-center justify-content-between gap-3">
+          <div>
+            <small className="text-secondary d-block">{weighed ? 'Tạm tính' : 'Tổng cộng'}</small>
+            <strong className="fs-5 tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</strong>
+          </div>
+          <button type="submit" form="order" className="btn btn-primary"><i className="bi bi-card-checklist" aria-hidden="true" />Xem lại & đặt đơn</button>
+        </div>
+      </div>
+
+      {review && (
+        <Modal title="Kiểm tra lại thông tin đơn" onClose={() => setReview(false)}>
+          <table className="table table-sm align-middle mb-2">
+            <tbody>
+              {lines.map((s) => (
+                <tr key={s.id}><td>{s.name}</td><td className="text-end text-nowrap">{s.unit === 'kg' && '≈ '}{Number(cart[s.id]).toLocaleString('vi-VN')} {s.unit}</td><td className="text-end tnum text-nowrap">{s.unit === 'kg' && '≈ '}{money(amount(s))}</td></tr>
+              ))}
+              <tr><td colSpan={2} className="text-secondary">Phí giao nhận</td><td className="text-end tnum">{money(shipping)}</td></tr>
+              <tr><th colSpan={2}>{weighed ? 'Tạm tính' : 'Tổng cộng'}</th><th className="text-end tnum">{approx}{money(subtotal + shipping)}</th></tr>
+            </tbody>
+          </table>
+          <dl className="row small mb-3">
+            <dt className="col-4">Người liên hệ</dt><dd className="col-8">{form.contactName} · {form.phone}</dd>
+            <dt className="col-4">Địa chỉ</dt><dd className="col-8">{form.address}</dd>
+            <dt className="col-4">Tiệm đến lấy</dt><dd className="col-8">{dateTime(form.pickupAt)}</dd>
+            <dt className="col-4">Giao trả</dt><dd className="col-8">{dateTime(delivery)}</dd>
+            <dt className="col-4">Thanh toán</dt><dd className="col-8">{METHOD[form.paymentMethod]}</dd>
+            {form.note && <><dt className="col-4">Ghi chú</dt><dd className="col-8">{form.note}</dd></>}
+          </dl>
+          <p className="note mb-3"><i className="bi bi-info-circle" aria-hidden="true" /><span>{weighed
+            ? 'Tiệm đến lấy đồ, cân và kiểm tra tại tiệm rồi gửi báo giá chính xác. Bạn đồng ý thì tiệm mới giặt; không đồng ý thì tiệm trả lại đồ.'
+            : 'Tiệm đến lấy đồ và đếm lại. Nếu số lượng khác, tiệm gửi báo giá để bạn xác nhận trước khi giặt.'} Bạn chưa phải trả tiền lúc này.</span></p>
+          <Form onSubmit={submit} submit={<><i className="bi bi-check2-circle" aria-hidden="true" />Xác nhận đặt đơn</>} buttonClass="btn btn-primary btn-lg w-100" />
+          <button type="button" className="btn btn-ghost w-100 mt-2" onClick={() => setReview(false)}>Quay lại sửa</button>
+        </Modal>
+      )}
+    </>
+  )
+}
