@@ -67,7 +67,15 @@ class _AuthPageState extends State<AuthPage> {
         if (!mounted) return;
         _showMessage('Đăng ký thành công!');
       } else {
-        await ApiClient.instance.login(email, password);
+        final user = await ApiClient.instance.login(email, password);
+        if (user.role != 'customer') {
+          await ApiClient.instance.signOut();
+          if (!mounted) return;
+          _showMessage(
+            'Ứng dụng di động dành cho Khách hàng. ${user.roleDisplayName} vui lòng đăng nhập trên Web.',
+          );
+          return;
+        }
 
         if (!mounted) return;
         _showMessage('Đăng nhập thành công!');
@@ -105,11 +113,28 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
 
       final demo = res['demoCode']?.toString();
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      final resetData = await showDialog<({String code, String newPassword})>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ResetPasswordDialog(
+          email: email,
+          demoCode: demo,
+          infoMessage: res['message']?.toString(),
+        ),
+      );
+      if (!mounted || resetData == null) return;
+      setState(() => _isLoading = true);
+      await ApiClient.instance.resetPassword(
+        email: email,
+        code: resetData.code,
+        newPassword: resetData.newPassword,
+      );
+      if (!mounted) return;
       _showMessage(
-        demo != null && demo.isNotEmpty
-            ? 'Mã OTP đặt lại mật khẩu: $demo'
-            : (res['message']?.toString() ??
-                'Đã gửi yêu cầu đặt lại mật khẩu.'),
+        'Đã đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.',
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -439,6 +464,120 @@ class _ForgotPasswordDialogState
             Navigator.of(context).pop(_controller.text.trim());
           },
           child: const Text('Gửi yêu cầu'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({
+    required this.email,
+    this.demoCode,
+    this.infoMessage,
+  });
+
+  final String email;
+  final String? demoCode;
+  final String? infoMessage;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _codeController;
+  final _passController = TextEditingController();
+  bool _hidePass = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _codeController = TextEditingController(text: widget.demoCode ?? '');
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    _passController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop((
+      code: _codeController.text.trim(),
+      newPassword: _passController.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = (widget.demoCode != null && widget.demoCode!.isNotEmpty)
+        ? 'Mã OTP (chế độ dev): ${widget.demoCode}'
+        : (widget.infoMessage ?? 'Nhập mã OTP 6 chữ số đã gửi tới ${widget.email}');
+    return AlertDialog(
+      title: const Text('Đặt lại mật khẩu'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              hint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _codeController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Mã OTP (6 chữ số)',
+                prefixIcon: Icon(Icons.pin_outlined),
+              ),
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.length < 6) return 'Nhập đủ 6 chữ số OTP';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _passController,
+              obscureText: _hidePass,
+              decoration: InputDecoration(
+                labelText: 'Mật khẩu mới',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _hidePass
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _hidePass = !_hidePass),
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.length < 6) {
+                  return 'Mật khẩu tối thiểu 6 ký tự';
+                }
+                return null;
+              },
+              onFieldSubmitted: (_) => _confirm(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: const Text('Xác nhận'),
         ),
       ],
     );

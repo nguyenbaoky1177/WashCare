@@ -281,7 +281,7 @@ function Payment({ order, staff, busy, act, pay }) {
 }
 
 /** Các bước nhân viên tự chuyển: lấy đồ, giặt xong, đi giao, giao xong, trả đồ xong. */
-function Progress({ order, busy, act, pay }) {
+function Progress({ order, busy, act }) {
   const [note, setNote] = useState('')
   const [failing, setFailing] = useState(false)
   const [reason, setReason] = useState(FAIL_REASONS[0])
@@ -748,7 +748,7 @@ export default function OrderDetail() {
           {order.status === 'Quoted' && <Decision order={order} staff={staff} busy={busy} act={act} />}
           {staff && order.status === 'Quoted' && !requote && <button type="button" className="btn btn-soft w-100 mb-4" onClick={() => setRequote(true)}><i className="bi bi-pencil" aria-hidden="true" />Cân/đếm lại, sửa báo giá</button>}
           {staff && (order.status === 'Received' || requote) && order.canEditItems && <Quote key={`quote-${order.status}`} order={order} busy={busy} act={act} setData={setData} />}
-          {staff && <Progress key={`progress-${order.status}`} order={order} busy={busy} act={act} pay={pay} />}
+          {staff && <Progress key={`progress-${order.status}`} order={order} busy={busy} act={act} />}
           <Payment order={order} staff={staff} busy={busy} act={act} pay={pay} />
 
           <div className="card mb-3"><div className="card-pad pb-2">

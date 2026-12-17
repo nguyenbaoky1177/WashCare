@@ -161,7 +161,7 @@ flutter run
 ```
 
 - Mặc định trên **Android Emulator**, app tự kết nối tới `http://10.0.2.2:5080/api` (cùng máy chủ và database `GiatUiDb` với bản Web).
-- Khi chạy trên điện thoại thật cùng mạng Wi-Fi: `flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:5080/api`.
+- Khi chạy trên điện thoại thật cùng mạng Wi-Fi: chạy backend với `dotnet run --urls http://0.0.0.0:5080` rồi chạy `flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:5080/api`.
 
 ## 8. Hướng phát triển
 
