@@ -130,6 +130,9 @@ public static class OrderFlow
         };
     }
 
+    /// <summary>Chỉ khiếu nại khi đồ đã qua tay tiệm: đơn hủy lúc chờ lấy đồ thì tiệm chưa giữ món nào.</summary>
+    public static bool CanComplain(Order o) => o.Status is OrderStatus.Completed or OrderStatus.Returned;
+
     public static bool CanEditItems(Order o) =>
         o.Status is OrderStatus.Pending or OrderStatus.Received or OrderStatus.Quoted && o.PaymentStatus == PaymentStatus.Unpaid;
 }

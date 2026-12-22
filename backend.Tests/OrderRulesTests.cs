@@ -221,3 +221,14 @@ public class SlotTests
     public void Slot_is_the_whole_hour() =>
         Assert.Equal(new DateTime(2027, 3, 1, 9, 0, 0), Schedule.SlotStart(new DateTime(2027, 3, 1, 9, 45, 30)));
 }
+
+public class ComplaintTests
+{
+    [Theory]
+    [InlineData(OrderStatus.Completed, true)]
+    [InlineData(OrderStatus.Returned, true)]
+    [InlineData(OrderStatus.Cancelled, false)]
+    [InlineData(OrderStatus.Delivering, false)]
+    public void Only_after_items_came_back(OrderStatus status, bool allowed) =>
+        Assert.Equal(allowed, OrderFlow.CanComplain(new Order { Status = status }));
+}

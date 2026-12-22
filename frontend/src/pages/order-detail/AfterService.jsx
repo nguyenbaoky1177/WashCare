@@ -51,7 +51,7 @@ export function ComplaintCard({ order, staff, busy, act }) {
   const [resolution, setResolution] = useState('')
   const [comp, setComp] = useState('0')
 
-  const eligible = order.status === 'Completed' || order.status === 'Cancelled'
+  const eligible = order.status === 'Completed' || order.status === 'Returned'
   if (!eligible && !order.complaintStatus) return null
 
   const sendComplaint = async (e) => {

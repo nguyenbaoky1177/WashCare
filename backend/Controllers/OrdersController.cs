@@ -689,7 +689,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     {
         var o = await Find(id);
         if (o is null) return Missing();
-        if (o.Status is not (OrderStatus.Completed or OrderStatus.Returned or OrderStatus.Cancelled))
+        if (!OrderFlow.CanComplain(o))
             return Fail("Chỉ gửi khiếu nại sau khi đã nhận lại đồ.");
         if (o.ComplaintStatus == "Open") return Fail("Đơn này đang có khiếu nại chờ tiệm xử lý.");
         o.ComplaintType = r.Type.Trim();
