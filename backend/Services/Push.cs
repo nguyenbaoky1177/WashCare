@@ -96,6 +96,12 @@ public class NotificationDispatcher(IServiceScopeFactory scopes, FcmSender fcm, 
         }
     }
 
+    /// <summary>
+    /// Thiết bị của đúng người nhận và đã đăng ký trước khi thông báo phát sinh:
+    /// máy vừa đăng nhập (kể cả đổi tài khoản trên cùng máy) không bị dồn lịch sử cũ.
+    /// </summary>
+    public static bool Targets(DeviceToken t, Notification n) => t.UserId == n.UserId && t.UpdatedAt <= n.CreatedAt;
+
     public async Task<int> RunOnce(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
@@ -108,9 +114,8 @@ public class NotificationDispatcher(IServiceScopeFactory scopes, FcmSender fcm, 
         var tokens = await db.DeviceTokens.Where(d => userIds.Contains(d.UserId)).ToListAsync(ct);
         foreach (var n in batch)
         {
-            // Chỉ thiết bị đăng ký trước khi thông báo phát sinh: máy vừa đăng nhập (kể cả đổi tài khoản) không bị dồn lịch sử cũ.
-            var mine = tokens.Where(t => t.UserId == n.UserId && t.UpdatedAt <= n.CreatedAt).ToList();
-            // Không có push hoặc không có thiết bị: chỉ hiện trong app.
+            var mine = tokens.Where(t => Targets(t, n)).ToList();
+            // Không có push, không có thiết bị hoặc thông báo đã cũ: chỉ hiện trong app.
             if (!fcm.Enabled || mine.Count == 0 || now - n.CreatedAt > PushMaxAge) { n.PushState = PushState.Skipped; continue; }
             var retry = false;
             foreach (var t in mine)

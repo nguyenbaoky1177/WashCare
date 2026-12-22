@@ -23,6 +23,37 @@ public static class Pricing
     }
 }
 
+/// <summary>Quy tắc giờ lấy/giao đồ, dùng chung cho đặt đơn và đổi lịch.</summary>
+public static class Schedule
+{
+    public const int MinLeadHours = 1, MaxDaysAhead = 30;
+
+    /// <summary>Trong giờ tiệm; đúng giờ đóng cửa (VD 21:00) vẫn hợp lệ.</summary>
+    public static bool InHours(DateTime t, int open, int close) =>
+        t.Hour >= open && (t.Hour < close || (t.Hour == close && t.Minute == 0 && t.Second == 0));
+
+    /// <summary>Nhân viên cần thời gian di chuyển; không nhận lịch quá xa.</summary>
+    public static string? CheckPickup(DateTime pickup, DateTime now)
+    {
+        if (pickup < now.AddHours(MinLeadHours)) return $"Giờ thu gom phải sau hiện tại ít nhất {MinLeadHours} giờ.";
+        return pickup > now.AddDays(MaxDaysAhead) ? $"Chỉ đặt lịch trước tối đa {MaxDaysAhead} ngày." : null;
+    }
+
+    /// <summary>Giờ giao phải đủ thời gian xử lý lâu nhất của các dịch vụ trong đơn.</summary>
+    public static string? CheckDelivery(DateTime pickup, DateTime delivery, int processingHours)
+    {
+        if (delivery < pickup.AddHours(processingHours))
+            return $"Các dịch vụ đã chọn cần ít nhất {processingHours} giờ, hãy chọn giờ giao từ {pickup.AddHours(processingHours):HH:mm dd/MM} trở đi.";
+        return delivery > pickup.AddDays(MaxDaysAhead) ? $"Giờ giao không quá {MaxDaysAhead} ngày sau giờ thu gom." : null;
+    }
+}
+
+public static class Loyalty
+{
+    /// <summary>Mỗi <paramref name="every"/> đơn hoàn thành được 1 lần ưu đãi; ưu đãi đã dùng (đơn chưa hủy) được trừ đi.</summary>
+    public static bool Eligible(int completed, int usedRewards, int every) => every > 0 && completed >= (usedRewards + 1) * every;
+}
+
 public static class OrderFlow
 {
     public static OrderStatus? Next(OrderStatus s) => s switch
@@ -67,6 +98,18 @@ public static class OrderFlow
         if (to == OrderStatus.Washing && NeedsWeighing(o)) return "Cần cân đồ và nhập khối lượng thực tế trước khi giặt.";
         if (to == OrderStatus.Completed && o.PaymentStatus != PaymentStatus.Paid) return "Cần xác nhận đã thu tiền trước khi hoàn thành đơn.";
         return null;
+    }
+
+    /// <summary>Đơn đã qua giờ hẹn của bước hiện tại (lấy đồ, trả đồ hoặc giao đồ).</summary>
+    public static bool IsOverdue(Order o, DateTime now)
+    {
+        return o.Status switch
+        {
+            OrderStatus.Pending => o.PickupAt < now,
+            OrderStatus.Returning => (o.ReturnAt ?? o.DeliveryAt) < now,
+            OrderStatus.Completed or OrderStatus.Cancelled or OrderStatus.Returned => false,
+            _ => o.DeliveryAt < now,
+        };
     }
 
     public static bool CanEditItems(Order o) =>

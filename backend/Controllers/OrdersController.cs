@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using GiatUi.Api.Data;
 using GiatUi.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,131 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace GiatUi.Api.Controllers;
-
-public class ItemRequest
-{
-    public int ServiceId { get; set; }
-    public decimal Quantity { get; set; }
-}
-
-public class CreateOrderRequest
-{
-    [Required(ErrorMessage = "Nhập tên người liên hệ."), StringLength(100)] public string ContactName { get; set; } = "";
-    [Required(ErrorMessage = "Nhập số điện thoại."), RegularExpression(Rules.Phone, ErrorMessage = Rules.PhoneError)] public string Phone { get; set; } = "";
-    [Required(ErrorMessage = "Nhập địa chỉ thu gom."), StringLength(250)] public string Address { get; set; } = "";
-    public DateTime PickupAt { get; set; }
-    public DateTime DeliveryAt { get; set; }
-    [StringLength(500)] public string? Note { get; set; }
-    public PaymentMethod PaymentMethod { get; set; }
-    [Required, MinLength(1, ErrorMessage = "Chọn ít nhất một dịch vụ."), MaxLength(20)] public List<ItemRequest> Items { get; set; } = [];
-}
-
-public class StatusRequest
-{
-    public OrderStatus Status { get; set; }
-    [StringLength(250)] public string? Note { get; set; }
-}
-
-public class DecisionRequest
-{
-    public bool Approve { get; set; }
-    [StringLength(200)] public string? Note { get; set; }
-    /// <summary>Số tiền báo giá người bấm đang nhìn thấy: tiệm vừa sửa báo giá thì không đồng ý nhầm giá mới.</summary>
-    public decimal Amount { get; set; }
-    /// <summary>Thời điểm dự kiến mang trả lại đồ nếu khách không đồng ý báo giá.</summary>
-    public DateTime? ReturnAt { get; set; }
-}
-
-public class ReturnTimeRequest
-{
-    public DateTime ReturnAt { get; set; }
-}
-
-public class ReviewRequest
-{
-    [Range(1, 5, ErrorMessage = "Đánh giá từ 1 đến 5 sao.")] public int Rating { get; set; }
-    [StringLength(500)] public string? Note { get; set; }
-}
-
-public class ComplaintRequest
-{
-    [Required(ErrorMessage = "Chọn loại sự cố."), StringLength(50)] public string Type { get; set; } = "";
-    [Required(ErrorMessage = "Mô tả chi tiết sự cố."), StringLength(500)] public string Note { get; set; } = "";
-}
-
-public class ResolveComplaintRequest
-{
-    [Required(ErrorMessage = "Nhập phương án xử lý / bồi hoàn."), StringLength(500)] public string Resolution { get; set; } = "";
-    [Range(0, 50_000_000, ErrorMessage = "Số tiền bồi hoàn không hợp lệ.")] public decimal CompensationAmount { get; set; }
-}
-
-public class WalkInOrderRequest
-{
-    [Required(ErrorMessage = "Nhập tên khách hàng."), StringLength(100)] public string ContactName { get; set; } = "";
-    [Required(ErrorMessage = "Nhập số điện thoại."), RegularExpression(Rules.Phone, ErrorMessage = Rules.PhoneError)] public string Phone { get; set; } = "";
-    [StringLength(250)] public string? Address { get; set; }
-    public DateTime DeliveryAt { get; set; }
-    [StringLength(500)] public string? Note { get; set; }
-    public PaymentMethod PaymentMethod { get; set; }
-    public bool PaidNow { get; set; }
-    [Required, MinLength(1, ErrorMessage = "Chọn ít nhất một dịch vụ."), MaxLength(20)] public List<ItemRequest> Items { get; set; } = [];
-}
-
-public class RescheduleFailRequest
-{
-    [Required(ErrorMessage = "Nhập lý do."), StringLength(200)] public string Note { get; set; } = "";
-    public DateTime? NextAt { get; set; }
-}
-
-public class OverrideRequest
-{
-    public OrderStatus? Status { get; set; }
-    public bool ResetPayment { get; set; }
-    [Required(ErrorMessage = "Bắt buộc nhập lý do hoàn tác."), StringLength(250)] public string Reason { get; set; } = "";
-}
-
-public class RefundRequest
-{
-    [Range(1000, 50_000_000, ErrorMessage = "Số tiền hoàn từ 1.000đ trở lên.")] public decimal Amount { get; set; }
-    [Required(ErrorMessage = "Nhập lý do hoàn tiền."), StringLength(300)] public string Note { get; set; } = "";
-}
-
-public class NoteRequest
-{
-    [Required(ErrorMessage = "Nhập lý do."), StringLength(200)] public string Note { get; set; } = "";
-}
-
-public class DeliveryRequest
-{
-    public DateTime DeliveryAt { get; set; }
-}
-
-public class PaymentRequest
-{
-    public PaymentStatus Status { get; set; }
-    public PaymentMethod Method { get; set; }
-    /// <summary>Số tiền người xác nhận đang nhìn thấy.</summary>
-    public decimal Amount { get; set; }
-}
-
-public class CompleteCashRequest
-{
-    public decimal Amount { get; set; }
-}
-
-public class BatchStatusRequest
-{
-    [Required, MinLength(1, ErrorMessage = "Chọn ít nhất 1 đơn hàng."), MaxLength(50)] public List<int> OrderIds { get; set; } = [];
-    public OrderStatus Status { get; set; }
-    [StringLength(250)] public string? Note { get; set; }
-}
-
-public class PickupRequest
-{
-    public DateTime PickupAt { get; set; }
-    /// <summary>Bỏ trống: giờ giao dời theo cùng khoảng với giờ lấy.</summary>
-    public DateTime? DeliveryAt { get; set; }
-}
 
 [Route("api/orders"), Authorize]
 public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier notifier) : ApiBase
@@ -157,8 +31,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     private async Task<string?> CheckHours(DateTime t, string what = "Tiệm thu gom và giao đồ")
     {
         var s = await Shop();
-        var ok = t.Hour >= s.OpenHour && (t.Hour < s.CloseHour || (t.Hour == s.CloseHour && t.Minute == 0 && t.Second == 0));
-        return ok ? null : $"{what} từ {s.OpenHour}:00 đến {s.CloseHour}:00.";
+        return Schedule.InHours(t, s.OpenHour, s.CloseHour) ? null : $"{what} từ {s.OpenHour}:00 đến {s.CloseHour}:00.";
     }
 
     /// <summary>Giờ xử lý lâu nhất trong các dịch vụ của đơn.</summary>
@@ -182,53 +55,6 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         OrderStatus.Returning => OrderEvent.Returning,
         OrderStatus.Returned => OrderEvent.Returned,
         _ => null,
-    };
-
-    private static bool IsOverdue(Order o)
-    {
-        var now = DateTime.Now;
-        return o.Status switch
-        {
-            OrderStatus.Pending => o.PickupAt < now,
-            OrderStatus.Returning => (o.ReturnAt ?? o.DeliveryAt) < now,
-            OrderStatus.Completed or OrderStatus.Cancelled or OrderStatus.Returned => false,
-            _ => o.DeliveryAt < now,
-        };
-    }
-
-    private static object Summary(Order o) => new
-    {
-        o.Id, o.Code, o.ContactName, o.Phone, o.Address, o.PickupAt, o.DeliveryAt, o.ReturnAt, o.CreatedAt, o.Total,
-        o.Status, o.PaymentStatus, o.PaymentMethod, o.Note, o.IsWalkIn, o.PickupFailCount, o.DeliveryFailCount,
-        o.AssignedStaffId, o.AssignedStaffName,
-        o.Rating, o.ComplaintStatus, o.RefundAmount, IsOverdue = IsOverdue(o),
-        Services = string.Join(", ", o.Items.Select(i => i.ServiceName)),
-    };
-
-    private static string PhotoUrl(int orderId, string kind, string stored) =>
-        string.IsNullOrWhiteSpace(stored) ? ""
-        : stored.StartsWith(Uploads.PrivatePrefix) ? $"/api/orders/{orderId}/photo/{kind}?v={Uri.EscapeDataString(stored[Uploads.PrivatePrefix.Length..])}"
-        : stored;
-
-    private static object Detail(Order o) => new
-    {
-        o.Id, o.Code, o.ContactName, o.Phone, o.Address, o.PickupAt, o.DeliveryAt, o.ReturnAt, o.CreatedAt, o.Note,
-        o.Subtotal, o.ShippingFee, o.LoyaltyDiscount, o.LoyaltyNote, o.Total,
-        o.Status, o.PaymentStatus, o.PaymentMethod, o.PaidAt, o.IsWalkIn, o.PickupFailCount, o.DeliveryFailCount,
-        o.AssignedStaffId, o.AssignedStaffName,
-        o.WeighedAt, o.ItemCount,
-        ScalePhotoUrl = PhotoUrl(o.Id, "scale", o.ScalePhotoUrl),
-        DeliveryPhotoUrl = PhotoUrl(o.Id, "delivery", o.DeliveryPhotoUrl),
-        NeedsWeighing = OrderFlow.NeedsWeighing(o),
-        NextStatus = OrderFlow.Next(o.Status),
-        CanEditItems = OrderFlow.CanEditItems(o),
-        IsOverdue = IsOverdue(o),
-        RowVersion = o.RowVersion.Length > 0 ? Convert.ToBase64String(o.RowVersion) : "",
-        o.Rating, o.ReviewNote, o.ReviewedAt,
-        o.ComplaintType, o.ComplaintNote, o.ComplaintStatus, o.ComplaintResolution, o.CompensationAmount, o.ComplaintAt, o.ComplaintResolvedAt,
-        o.RefundAmount, o.RefundNote, o.RefundedAt,
-        Items = o.Items.Select(i => new { i.Id, i.ServiceId, i.ServiceName, i.Unit, i.UnitPrice, i.Quantity, i.EstimatedQuantity }),
-        History = o.History.OrderBy(h => h.At).ThenBy(h => h.Id).Select(h => new { h.Status, h.Note, h.ChangedBy, h.At }),
     };
 
     /// <summary>Kiểm tra xung đột đồng thời end-to-end từ client qua header If-Match (RowVersion Base64).</summary>
@@ -308,7 +134,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         var total = await query.CountAsync();
         var items = await query.Include(o => o.Items).OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
             .Skip((Math.Clamp(page, 1, 100_000) - 1) * PageSize).Take(PageSize).ToListAsync();
-        return new { total, pageSize = PageSize, counts = counts.ToDictionary(c => c.Key.ToString(), c => c.N), items = items.Select(Summary) };
+        return new { total, pageSize = PageSize, counts = counts.ToDictionary(c => c.Key.ToString(), c => c.N), items = items.Select(OrderViews.Summary) };
     }
 
     /// <summary>Đơn đang xử lý của khách (hiển thị ngay trên trang chủ, ưu tiên đơn đang chờ xác nhận giá).</summary>
@@ -321,7 +147,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             .OrderByDescending(o => o.Status == OrderStatus.Quoted)
             .ThenByDescending(o => o.CreatedAt)
             .Take(5).ToListAsync();
-        return orders.Select(Summary);
+        return orders.Select(OrderViews.Summary);
     }
 
     /// <summary>Đơn cần đi lấy, chờ cân tại tiệm và cần đi giao.</summary>
@@ -337,7 +163,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             o.Id, o.Code, o.ContactName, o.Phone, o.Address, o.PickupAt, o.DeliveryAt, o.ReturnAt, o.Note, o.Total, o.Status, o.PaymentStatus,
             o.IsWalkIn, o.PickupFailCount, o.DeliveryFailCount, o.AssignedStaffId, o.AssignedStaffName,
             NeedsWeighing = OrderFlow.NeedsWeighing(o),
-            IsOverdue = IsOverdue(o),
+            IsOverdue = OrderFlow.IsOverdue(o, DateTime.Now),
             EstimatedKg = o.Items.Where(i => i.Unit == "kg").Sum(i => i.Quantity),
             EstimatedPieces = o.Items.Where(i => i.Unit != "kg").Sum(i => i.Quantity),
             Services = string.Join(", ", o.Items.Select(i => i.ServiceName)),
@@ -364,7 +190,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> Get(int id) => await Find(id) is { } o ? Ok(Detail(o)) : Missing();
+    public async Task<IActionResult> Get(int id) => await Find(id) is { } o ? Ok(OrderViews.Detail(o)) : Missing();
 
     [HttpPost, Authorize(Roles = "Customer")]
     public async Task<IActionResult> Create(CreateOrderRequest r)
@@ -376,13 +202,10 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         {
             var existing = await db.Orders.Include(o => o.Items).Include(o => o.History)
                 .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == idemKey);
-            if (existing is not null) return Ok(Detail(existing));
+            if (existing is not null) return Ok(OrderViews.Detail(existing));
         }
 
-        var now = DateTime.Now;
-        // Nhân viên cần thời gian di chuyển đến lấy đồ.
-        if (r.PickupAt < now.AddHours(1)) return Fail("Giờ thu gom phải sau hiện tại ít nhất 1 giờ.");
-        if (r.PickupAt > now.AddDays(30)) return Fail("Chỉ đặt lịch trước tối đa 30 ngày.");
+        if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         if ((await CheckHours(r.PickupAt) ?? await CheckHours(r.DeliveryAt)) is { } hourError) return Fail(hourError);
         if (r.Items.Select(i => i.ServiceId).Distinct().Count() != r.Items.Count) return Fail("Dịch vụ bị trùng trong đơn.");
 
@@ -390,9 +213,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         var services = await db.Services.Where(s => ids.Contains(s.Id) && s.IsActive).ToDictionaryAsync(s => s.Id);
         if (services.Count != ids.Count) return Fail("Có dịch vụ không còn được cung cấp, hãy chọn lại.");
 
-        var hours = services.Values.Max(s => s.EstimatedHours);
-        if (r.DeliveryAt < r.PickupAt.AddHours(hours)) return Fail($"Các dịch vụ đã chọn cần ít nhất {hours} giờ, hãy chọn giờ giao muộn hơn.");
-        if (r.DeliveryAt > r.PickupAt.AddDays(30)) return Fail("Giờ giao không quá 30 ngày sau giờ thu gom.");
+        if (Schedule.CheckDelivery(r.PickupAt, r.DeliveryAt, services.Values.Max(s => s.EstimatedHours)) is { } deliveryError) return Fail(deliveryError);
 
         var order = new Order
         {
@@ -414,7 +235,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         {
             var completed = await db.Orders.CountAsync(o => o.CustomerId == userId && o.Status == OrderStatus.Completed);
             var usedRewards = await db.Orders.CountAsync(o => o.CustomerId == userId && o.LoyaltyDiscount > 0 && o.Status != OrderStatus.Cancelled);
-            if (completed >= (usedRewards + 1) * settings.LoyaltyEveryOrders)
+            if (Loyalty.Eligible(completed, usedRewards, settings.LoyaltyEveryOrders))
             {
                 order.LoyaltyDiscount = settings.LoyaltyDiscountAmount;
                 order.LoyaltyNote = $"Ưu đãi khách thân thiết (đạt {completed} đơn hoàn thành: giảm {settings.LoyaltyDiscountAmount:#,0}đ)";
@@ -434,12 +255,12 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             var existing = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.History)
                 .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == order.IdempotencyKey);
             if (existing is null) throw;
-            return Ok(Detail(existing));
+            return Ok(OrderViews.Detail(existing));
         }
         // Báo tiệm sau khi đơn đã có mã; lỗi ở bước này không làm hỏng đơn đã đặt.
         try { await Notify(order, OrderEvent.Placed); await db.SaveChangesAsync(); }
         catch (DbUpdateException) { db.ChangeTracker.Clear(); }
-        return Ok(Detail(order));
+        return Ok(OrderViews.Detail(order));
     }
 
     [HttpPost("{id:int}/status"), Authorize(Roles = "Staff,Admin")]
@@ -543,7 +364,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"Hẹn trả lại đồ lúc {r.ReturnAt:HH:mm dd/MM/yyyy}");
         await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Trả lại đồ lúc {Notifier.Fmt(r.ReturnAt)}.");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Không giao được (khách vắng nhà, không nghe máy...): đơn quay về chờ giao lại.</summary>
@@ -581,7 +402,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"Hẹn giao lúc {r.DeliveryAt:HH:mm dd/MM/yyyy}");
         await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Giao đồ lúc {Notifier.Fmt(r.DeliveryAt)}.");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Đổi giờ lấy đồ khi tiệm chưa lấy (khách tự đổi hoặc nhân viên đổi sau khi gọi khách); kiểm tra lại giờ giao.</summary>
@@ -591,15 +412,10 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         var o = await Find(id);
         if (o is null) return Missing();
         if (o.Status != OrderStatus.Pending) return Fail("Tiệm đã lấy đồ, không thể đổi giờ lấy nữa.");
-        var now = DateTime.Now;
-        if (r.PickupAt < now.AddHours(1)) return Fail("Giờ thu gom phải sau hiện tại ít nhất 1 giờ.");
-        if (r.PickupAt > now.AddDays(30)) return Fail("Chỉ đặt lịch trước tối đa 30 ngày.");
+        if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         var delivery = r.DeliveryAt ?? o.DeliveryAt.Add(r.PickupAt - o.PickupAt);
         if (await CheckHours(r.PickupAt) is { } e1) return Fail(e1);
-        var hours = await ProcessingHours(o);
-        if (delivery < r.PickupAt.AddHours(hours))
-            return Fail($"Các dịch vụ cần ít nhất {hours} giờ, hãy chọn giờ giao từ {r.PickupAt.AddHours(hours):HH:mm dd/MM} trở đi.");
-        if (delivery > r.PickupAt.AddDays(30)) return Fail("Giờ giao không quá 30 ngày sau giờ thu gom.");
+        if (Schedule.CheckDelivery(r.PickupAt, delivery, await ProcessingHours(o)) is { } deliveryError) return Fail(deliveryError);
         if (await CheckHours(delivery) is { } e2) return Fail(r.DeliveryAt is null ? $"Giờ giao dời theo sẽ là {delivery:HH:mm dd/MM}, ngoài giờ tiệm. Hãy chọn giờ giao khác." : e2);
         ApplyRowVersion(o);
         (o.PickupAt, o.DeliveryAt) = (r.PickupAt, delivery);
@@ -607,7 +423,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, text);
         await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Lấy đồ {Notifier.Fmt(r.PickupAt)}, giao {Notifier.Fmt(delivery)}.");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     private async Task<IActionResult> ChangeStatus(Order o, OrderStatus to, string? note)
@@ -620,7 +436,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, text);
         if (EventFor(from, to) is { } e) await Notify(o, e, text);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Nhân viên cập nhật số lượng. Khi đồ đã ở tiệm đây là bước cân/đếm thực tế và gửi báo giá cho khách.</summary>
@@ -661,7 +477,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             : $"{(weighing ? "Báo giá sau khi cân/đếm" : "Cập nhật số lượng")}{countText}{(changes.Count > 0 ? ": " + string.Join(", ", changes) : "")}. Tổng {o.Total:#,0}đ{(weighing ? ". Chờ khách xác nhận" : "")}";
         await AddHistory(o, note.Length > 300 ? note[..300] : note);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Ảnh chụp mặt cân để khách đối chiếu (lưu riêng tư, chỉ chủ đơn và nhân viên xem được).</summary>
@@ -678,7 +494,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, ScalePhotoNote);
         await db.SaveChangesAsync();
         Uploads.DeleteIfUploaded(old, env.ContentRootPath);
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Ảnh bằng chứng lúc giao trả đồ cho khách (Proof of Delivery, lưu riêng tư).</summary>
@@ -696,7 +512,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, "Đã chụp ảnh bàn giao đồ cho khách");
         await db.SaveChangesAsync();
         Uploads.DeleteIfUploaded(old, env.ContentRootPath);
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Nhân viên nhận phụ trách chuyến (hoặc bỏ nhận) để tránh 2 shipper cùng đi 1 đơn.</summary>
@@ -722,7 +538,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             await Notify(o, OrderEvent.Assigned);
             db.Audit(User, me.FullName, "order.assign", "Order", o.Code, $"{prev} → {staff.FullName}");
             await db.SaveChangesAsync();
-            return Ok(Detail(o));
+            return Ok(OrderViews.Detail(o));
         }
         if (unassign)
         {
@@ -741,7 +557,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             await AddHistory(o, $"{me.FullName} nhận phụ trách chuyến");
         }
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Khách báo đã chuyển khoản; nhân viên đối chiếu rồi xác nhận.</summary>
@@ -757,7 +573,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, "Khách báo đã chuyển khoản");
         await Notify(o, OrderEvent.TransferReported);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     [HttpPost("{id:int}/payment"), Authorize(Roles = "Staff,Admin")]
@@ -775,7 +591,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             : "Chưa nhận được tiền chuyển khoản");
         await Notify(o, r.Status == PaymentStatus.Paid ? OrderEvent.PaymentConfirmed : OrderEvent.TransferRejected);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Gộp thu tiền mặt + hoàn thành đơn trong 1 transaction duy nhất (tránh lệch trạng thái khi mất mạng).</summary>
@@ -796,7 +612,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"Đã giao đồ & thu {o.Total:#,0}đ (tiền mặt)");
         await Notify(o, OrderEvent.Completed);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Khách đánh giá sao & góp ý sau khi đơn hoàn thành.</summary>
@@ -812,7 +628,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         var text = string.IsNullOrEmpty(o.ReviewNote) ? $"Khách đánh giá {r.Rating} sao" : $"Khách đánh giá {r.Rating} sao: {o.ReviewNote}";
         await AddHistory(o, text.Length > 300 ? text[..300] : text);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Khách báo sự cố / khiếu nại (thiếu đồ, đứt nút, hư hại...).</summary>
@@ -832,7 +648,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, text.Length > 300 ? text[..300] : text);
         await Notify(o, OrderEvent.ComplaintOpened, o.ComplaintType);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Nhân viên / Admin xử lý khiếu nại và ghi nhận bồi hoàn.</summary>
@@ -851,7 +667,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, text.Length > 300 ? text[..300] : text);
         await Notify(o, OrderEvent.ComplaintResolved, o.ComplaintResolution);
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Tạo đơn tại quầy (Walk-in / POS) khi khách mang đồ trực tiếp đến tiệm.</summary>
@@ -916,7 +732,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(order, $"Nhận đơn tại quầy (đã cân/đếm trực tiếp, tổng {order.Total:#,0}đ){(r.PaidNow ? " · Đã thanh toán ngay" : "")}");
         db.Orders.Add(order);
         await db.SaveChangesAsync();
-        return Ok(Detail(order));
+        return Ok(OrderViews.Detail(order));
     }
 
     /// <summary>Chưa lấy được đồ (khách vắng nhà, không nghe máy): ghi nhận số lần thất bại và hẹn lấy lại.</summary>
@@ -940,7 +756,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"Chưa lấy được đồ (lần {o.PickupFailCount}): {r.Note.Trim()}{sched}");
         await Notify(o, OrderEvent.PickupFailed, $"{r.Note.Trim()}{sched}. Vui lòng gọi tiệm nếu cần đổi lịch.");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Chưa trả được đồ không giặt (khách vắng nhà): hẹn lại thời điểm trả đồ.</summary>
@@ -960,7 +776,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"Chưa trả được đồ: {r.Note.Trim()}{sched}");
         await Notify(o, OrderEvent.ShopRescheduled, $"Chưa trả được đồ: {r.Note.Trim()}{sched}");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Admin hoàn tác trạng thái hoặc hủy xác nhận thanh toán khi nhân viên bấm nhầm.</summary>
@@ -991,7 +807,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await AddHistory(o, $"[Admin hoàn tác] {string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
         db.Audit(User, o.History[^1].ChangedBy, "order.override", "Order", o.Code, $"{string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 
     /// <summary>Admin ghi nhận hoàn tiền cho đơn đã thanh toán (tự động trừ vào doanh thu thực).</summary>
@@ -1011,6 +827,6 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         await Notify(o, OrderEvent.Refunded, $"Hoàn {amount:#,0}đ. {o.RefundNote}");
         db.Audit(User, o.History[^1].ChangedBy, "order.refund", "Order", o.Code, $"Hoàn {amount:#,0}đ. Lý do: {o.RefundNote}");
         await db.SaveChangesAsync();
-        return Ok(Detail(o));
+        return Ok(OrderViews.Detail(o));
     }
 }
