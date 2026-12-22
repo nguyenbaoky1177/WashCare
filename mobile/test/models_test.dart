@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:washcare/core/app_colors.dart';
 import 'package:washcare/models/models.dart';
 
 void main() {
@@ -183,8 +182,9 @@ void main() {
         totalPrice: 0,
       );
 
-      expect(orderPending.statusColor, const Color(0xFFED8B00));
-      expect(orderConfirmed.statusColor, primaryBlue);
+      // Cùng mã màu với .pill-* trên Web.
+      expect(orderPending.statusColor, const Color(0xFF5D6B82));
+      expect(orderConfirmed.statusColor, const Color(0xFF0870A8));
     });
   });
 }

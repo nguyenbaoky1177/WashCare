@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/app_colors.dart';
 import 'order_item_model.dart';
 
 class OrderModel {
@@ -215,32 +214,18 @@ class OrderModel {
     _ => status,
   };
 
-  Color get statusColor {
-    switch (status) {
-      case 'pending':
-        return const Color(0xFFED8B00);
-      case 'received':
-      case 'confirmed':
-        return primaryBlue;
-      case 'quoted':
-        return const Color(0xFFD97706);
-      case 'washing':
-        return const Color(0xFF7952B3);
-      case 'done':
-        return const Color(0xFF0284C7);
-      case 'delivering':
-        return Colors.teal;
-      case 'completed':
-        return const Color(0xFF16845B);
-      case 'returning':
-      case 'returned':
-        return const Color(0xFF64748B);
-      case 'cancelled':
-        return const Color(0xFFD64545);
-      default:
-        return Colors.grey;
-    }
-  }
+  /// Cùng bảng màu với Web (frontend/src/format.js STATUS + style.css .pill-*).
+  Color get statusColor => switch (status) {
+    'pending' || 'returned' => const Color(0xFF5D6B82),
+    'received' || 'confirmed' => const Color(0xFF0870A8),
+    'quoted' => const Color(0xFF94590A),
+    'washing' => const Color(0xFF1D51C4),
+    'done' => const Color(0xFF0F766E),
+    'delivering' => const Color(0xFF5B35B5),
+    'completed' => const Color(0xFF0B7A50),
+    'returning' || 'cancelled' => const Color(0xFFB4232F),
+    _ => Colors.grey,
+  };
 
   IconData get statusIcon {
     switch (status) {
@@ -280,6 +265,8 @@ class OrderModel {
   String get formattedDeliveryTime => _formatDateTime(deliveryTime);
   String get formattedCodCollectedAt => _formatDateTime(codCollectedAt);
   String get formattedTotalPrice => _formatPrice(totalPrice);
+  String get formattedShippingFee => _formatPrice(shippingFee);
+  String get formattedLoyaltyDiscount => '-${_formatPrice(loyaltyDiscount)}';
   String get formattedCodCollectedAmount => codCollectedAmount == null
       ? 'Chưa có thông tin'
       : _formatPrice(codCollectedAmount!);

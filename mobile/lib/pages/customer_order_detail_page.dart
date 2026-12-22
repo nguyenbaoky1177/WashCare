@@ -859,6 +859,17 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                 ),
               ),
             ),
+          // Cùng cách trình bày với Web để khách đối chiếu được tổng tiền.
+          _feeRow(
+            'Phí giao nhận',
+            _order.shippingFee == 0 ? 'Miễn phí' : _order.formattedShippingFee,
+          ),
+          if (_order.loyaltyDiscount > 0)
+            _feeRow(
+              'Ưu đãi khách thân thiết',
+              _order.formattedLoyaltyDiscount,
+              color: const Color(0xFF16845B),
+            ),
           const Divider(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -885,6 +896,23 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       ),
     );
   }
+
+  Widget _feeRow(String label, String value, {Color? color}) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(color: color ?? context.mutedColor)),
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: color ?? context.headingColor,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildTransferCard() {
     final qrUrl = VietQrHelper.generateQrUrl(

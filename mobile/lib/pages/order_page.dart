@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,6 +35,11 @@ class _OrderPageState extends State<OrderPage> {
   LoyaltyModel? _loyalty;
 
   late DateTime _pickupTime;
+  // Khách chọn giờ giao muộn hơn mốc sớm nhất; null = giao sớm nhất có thể.
+  DateTime? _deliveryChoice;
+  // Giữ nguyên khi bấm lại sau lỗi mạng để máy chủ không tạo đơn trùng.
+  final String _idemKey =
+      'mob-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
   String _paymentMethod = 'cod'; // 'cod' | 'vietqr'
   bool _loading = true;
   bool _submitting = false;
@@ -156,35 +163,60 @@ class _OrderPageState extends State<OrderPage> {
     }
   }
 
-  Future<void> _pickDateTime() async {
-    final now = DateTime.now();
+  int get _maxHours => _pickedServices.isEmpty
+      ? 24
+      : _pickedServices.map((s) => s.estimatedHours).reduce(max);
+
+  DateTime get _earliestDelivery =>
+      OrderService.earliestDelivery(_pickupTime, _maxHours);
+
+  DateTime get _deliveryTime =>
+      _deliveryChoice != null && _deliveryChoice!.isAfter(_earliestDelivery)
+      ? _deliveryChoice!
+      : _earliestDelivery;
+
+  Future<DateTime?> _askDateTime(DateTime initial, DateTime first) async {
     final date = await showDatePicker(
       context: context,
-      initialDate: _pickupTime.isBefore(now) ? now : _pickupTime,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 30)),
+      initialDate: initial.isBefore(first) ? first : initial,
+      firstDate: DateTime(first.year, first.month, first.day),
+      lastDate: first.add(const Duration(days: 30)),
     );
-    if (date == null || !mounted) return;
+    if (date == null || !mounted) return null;
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_pickupTime),
+      initialTime: TimeOfDay.fromDateTime(initial),
     );
-    if (time == null || !mounted) return;
-    if (time.hour < 7 || (time.hour > 21 || (time.hour == 21 && time.minute > 0))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tiệm thu gom từ 7:00 đến 21:00.')),
-      );
+    if (time == null || !mounted) return null;
+    if (time.hour < 7 || time.hour > 21 || (time.hour == 21 && time.minute > 0)) {
+      _snack('Tiệm nhận và giao đồ từ 7:00 đến 21:00.');
+      return null;
+    }
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
+  void _snack(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _pickDateTime() async {
+    final picked = await _askDateTime(_pickupTime, DateTime.now());
+    if (picked == null) return;
+    if (picked.isBefore(DateTime.now().add(const Duration(hours: 1)))) {
+      _snack('Giờ thu gom phải sau hiện tại ít nhất 1 giờ.');
       return;
     }
-    setState(() {
-      _pickupTime = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
-    });
+    setState(() => _pickupTime = picked);
+  }
+
+  Future<void> _pickDelivery() async {
+    final earliest = _earliestDelivery;
+    final picked = await _askDateTime(_deliveryTime, earliest);
+    if (picked == null) return;
+    if (picked.isBefore(earliest)) {
+      _snack('Dịch vụ đã chọn cần ít nhất $_maxHours giờ, hãy chọn từ ${_fmtDateTime(earliest)}.');
+      return;
+    }
+    setState(() => _deliveryChoice = picked);
   }
 
   Future<void> _submitOrder() async {
@@ -196,10 +228,10 @@ class _OrderPageState extends State<OrderPage> {
       return;
     }
     if (!_formKey.currentState!.validate()) return;
-
-    final maxHours = _pickedServices
-        .map((s) => s.estimatedHours)
-        .reduce((a, b) => a > b ? a : b);
+    if (_pickupTime.isBefore(DateTime.now().add(const Duration(hours: 1)))) {
+      _snack('Giờ thu gom phải sau hiện tại ít nhất 1 giờ, hãy chọn lại.');
+      return;
+    }
 
     setState(() => _submitting = true);
     try {
@@ -208,14 +240,13 @@ class _OrderPageState extends State<OrderPage> {
         phone: _phoneCtrl.text.trim(),
         address: _addressCtrl.text.trim(),
         pickupTime: _pickupTime,
+        deliveryTime: _deliveryTime,
         note: _noteCtrl.text.trim(),
         items: _pickedServices
             .map((s) => {'serviceId': s.id, 'quantity': _quantities[s.id]})
             .toList(),
-        deliveryType: 'standard',
         paymentMethod: _paymentMethod,
-        voucherCode: null,
-        estimatedHours: maxHours,
+        idempotencyKey: _idemKey,
       );
       if (!mounted) return;
       HapticFeedback.mediumImpact();
@@ -679,6 +710,35 @@ class _OrderPageState extends State<OrderPage> {
                               children: [
                                 Text(
                                   _fmtDateTime(_pickupTime),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.edit_calendar_outlined,
+                                  size: 18,
+                                  color: primaryBlue,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: _pickDelivery,
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: 'Giờ giao trả',
+                              helperText:
+                                  'Sớm nhất ${_fmtDateTime(_earliestDelivery)} (cần $_maxHours giờ xử lý)',
+                              prefixIcon: const Icon(Icons.local_shipping_outlined),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  _fmtDateTime(_deliveryTime),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w600,
                                   ),

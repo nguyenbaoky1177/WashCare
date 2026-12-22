@@ -2,7 +2,8 @@ import '../models/order_model.dart';
 import 'api_client.dart';
 
 class OrderService {
-  static DateTime _inOpenHours(DateTime dt) {
+  /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa 7:00–21:00 (cùng quy tắc với Web).
+  static DateTime inOpenHours(DateTime dt) {
     var d = dt;
     if (d.hour > 21 || (d.hour == 21 && d.minute > 0)) {
       d = DateTime(d.year, d.month, d.day + 1, 7, 0);
@@ -12,19 +13,13 @@ class OrderService {
     return d;
   }
 
+  /// Giờ giao sớm nhất: giờ lấy + thời gian xử lý lâu nhất của các dịch vụ đã chọn.
+  static DateTime earliestDelivery(DateTime pickup, int hours) =>
+      inOpenHours(pickup.add(Duration(hours: hours)));
+
   static String _isoLocal(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${dt.year}-${two(dt.month)}-${two(dt.day)}T${two(dt.hour)}:${two(dt.minute)}:00';
-  }
-
-  static Future<bool> isFirstOrderEligible() async {
-    try {
-      final res =
-          await ApiClient.instance.get('/auth/loyalty') as Map<String, dynamic>;
-      return res['eligible'] == true;
-    } catch (_) {
-      return false;
-    }
   }
 
   static Future<List<OrderModel>> getActiveOrders() async {
@@ -57,52 +52,32 @@ class OrderService {
     return OrderModel.fromJson(res);
   }
 
+  /// [idempotencyKey] phải giữ nguyên khi người dùng bấm lại sau lỗi mạng để máy chủ không tạo đơn trùng.
   static Future<(int, double)> createOrder({
     required String customerName,
     required String phone,
     required String address,
     required DateTime pickupTime,
+    required DateTime deliveryTime,
     required String note,
     required List<Map<String, dynamic>> items,
-    required String deliveryType,
     required String paymentMethod,
-    required String? voucherCode,
-    int estimatedHours = 24,
+    required String idempotencyKey,
   }) async {
-    final now = DateTime.now();
-    var pickup = pickupTime.isBefore(now.add(const Duration(minutes: 65)))
-        ? now.add(const Duration(hours: 2))
-        : pickupTime;
-    pickup = _inOpenHours(pickup);
-    final minHours = deliveryType == 'express'
-        ? estimatedHours
-        : (estimatedHours < 24 ? 24 : estimatedHours);
-    final delivery = _inOpenHours(pickup.add(Duration(hours: minHours)));
-
     final apiItems = items
-        .map(
-          (i) => {
-            'serviceId': i['serviceId'] ?? i['service_id'],
-            'quantity': i['quantity'],
-          },
-        )
+        .map((i) => {'serviceId': i['serviceId'], 'quantity': i['quantity']})
         .toList();
-
-    final method = paymentMethod == 'vietqr' || paymentMethod == 'Transfer'
-        ? 'Transfer'
-        : 'Cash';
-
-    final idemKey = 'mob-${now.millisecondsSinceEpoch}-${items.length}';
+    final method = paymentMethod == 'vietqr' ? 'Transfer' : 'Cash';
     final res =
         await ApiClient.instance.post(
               '/orders',
-              headers: {'Idempotency-Key': idemKey},
+              headers: {'Idempotency-Key': idempotencyKey},
               body: {
                 'contactName': customerName.trim(),
                 'phone': phone.trim(),
                 'address': address.trim(),
-                'pickupAt': _isoLocal(pickup),
-                'deliveryAt': _isoLocal(delivery),
+                'pickupAt': _isoLocal(pickupTime),
+                'deliveryAt': _isoLocal(deliveryTime),
                 'note': note.trim(),
                 'paymentMethod': method,
                 'items': apiItems,
