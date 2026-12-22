@@ -4,6 +4,7 @@ import '../../core/app_colors.dart';
 import '../../core/design_tokens.dart';
 import '../../models/models.dart';
 import '../order_status_badge.dart';
+import '../washcare_illustrations.dart';
 
 /// Phần đơn hàng của Trang chủ, đổi theo tình huống của khách:
 /// đơn cần khách xác nhận giá đứng đầu và nổi bật; đơn đang xử lý hiện gọn kèm việc sắp diễn ra;
@@ -20,6 +21,9 @@ class HomeOrdersSection extends StatelessWidget {
   });
 
   static const maxRows = 3;
+
+  /// API trả tối đa 20 đơn mỗi nhóm; chạm mức đó thì ghi "20+" thay vì số sai.
+  static String count(int n) => n >= 20 ? '20+' : '$n';
 
   final List<OrderModel> orders;
   final OrderModel? lastDone;
@@ -56,7 +60,7 @@ class HomeOrdersSection extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Đơn đang xử lý (${running.length})',
+                    'Đơn đang xử lý (${count(running.length)})',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -210,7 +214,7 @@ class _QuoteGroupCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        '${orders.length} đơn chờ bạn xác nhận giá',
+                        '${HomeOrdersSection.count(orders.length)} đơn chờ bạn xác nhận giá',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -275,7 +279,9 @@ class _QuoteGroupCard extends StatelessWidget {
               child: TextButton(
                 onPressed: onSeeAll,
                 style: TextButton.styleFrom(foregroundColor: ink),
-                child: Text('Xem cả ${orders.length} đơn'),
+                child: Text(
+                  'Xem cả ${HomeOrdersSection.count(orders.length)} đơn',
+                ),
               ),
             ),
           ],
@@ -328,6 +334,19 @@ class _OrderRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.mutedColor,
+                      ),
+                    ),
+                  ],
+                  if (WashCareMiniTimeline.stepOf(order) case final step
+                      when step >= 0) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: (step + 1) / 7,
+                        minHeight: 4,
+                        color: primaryBlue,
+                        backgroundColor: context.cardOutline,
                       ),
                     ),
                   ],

@@ -68,12 +68,14 @@ class ServiceModel {
   IconData get iconData {
     final text = '$name $category'.toLowerCase();
     bool has(List<String> words) => words.any(text.contains);
+    if (has(['giày da', 'da lộn'])) return Icons.workspace_premium_outlined;
     if (has(['giày', 'sneaker'])) return Icons.cleaning_services_outlined;
     if (has(['gấu bông', 'thú bông'])) return Icons.pets_outlined;
     if (has(['chăn', 'mền', 'rèm', 'ga '])) return Icons.bed_outlined;
     if (has(['ủi', 'iron'])) return Icons.iron_outlined;
     if (has(['vest', 'suit'])) return Icons.dry_cleaning_outlined;
-    if (has(['áo dài', 'đầm', 'len', 'lụa', 'hấp'])) {
+    if (has(['len', 'lụa'])) return Icons.spa_outlined;
+    if (has(['áo dài', 'đầm', 'hấp'])) {
       return Icons.checkroom_outlined;
     }
     if (has(['hỏa tốc', 'nhanh', 'gấp'])) return Icons.bolt_outlined;

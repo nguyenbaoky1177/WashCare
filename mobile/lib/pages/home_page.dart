@@ -220,6 +220,7 @@ class _HomePageState extends State<HomePage> {
                       s,
                       () => _orderService(s),
                     ),
+                    onOrder: _orderService,
                   ),
                 ),
                 // Chừa chỗ cho thanh điều hướng nổi.

@@ -505,7 +505,8 @@ class WashCareMiniTimeline extends StatelessWidget {
     Icons.task_alt_rounded, // Completed
   ];
 
-  int get _step => switch (order.status) {
+  /// Bước hiện tại 0–6 theo trạng thái; -1 với đơn đã dừng (hủy, trả lại).
+  static int stepOf(OrderModel order) => switch (order.status) {
     'pending' => 0,
     'received' || 'confirmed' => 1,
     'quoted' => 2,
@@ -518,7 +519,7 @@ class WashCareMiniTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final step = _step;
+    final step = stepOf(order);
     if (step < 0) return const SizedBox.shrink();
     return Row(
       children: List.generate(_icons.length * 2 - 1, (idx) {
