@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../context.jsx'
 import { dateTime, FLOW, money, STATUS } from '../format.js'
@@ -252,6 +252,9 @@ export default function Home() {
   const { user, cart, setQty, setCart } = useApp()
   const [category, setCategory] = useState('')
   const [q, setQ] = useState('')
+  const { hash } = useLocation()
+  // Bảng giá chỉ có trong DOM sau khi tải dịch vụ, nên tự cuộn tới "#bang-gia" khi đến từ trang khác.
+  useEffect(() => { if (services && hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [services, hash])
   useEffect(() => {
     if (!services) return
     const valid = new Set(services.map((s) => String(s.id)))

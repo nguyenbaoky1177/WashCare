@@ -67,7 +67,7 @@ export default function Checkout() {
   if (!services || !shop) return <Loading error={error} />
   const lines = services.filter((s) => s.id in cart)
   if (lines.length === 0) {
-    return <div className="card"><Empty icon="basket2" title="Bạn chưa chọn dịch vụ nào" text="Chọn ít nhất một gói giặt để bắt đầu đặt đơn."><Link className="btn btn-primary" to="/">Chọn dịch vụ</Link></Empty></div>
+    return <div className="card"><Empty icon="basket2" title="Bạn chưa chọn dịch vụ nào" text="Chọn ít nhất một gói giặt để bắt đầu đặt đơn."><Link className="btn btn-primary" to="/#bang-gia">Chọn dịch vụ</Link></Empty></div>
   }
 
   const amount = (s) => Math.round(s.price * (Number(cart[s.id]) || 0))
