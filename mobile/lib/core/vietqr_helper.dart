@@ -43,10 +43,8 @@ class VietQrHelper {
       accountName: accountName,
     );
 
-    final formattedAmount = '${amount.toStringAsFixed(0).replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => '.',
-    )} đ';
+    final formattedAmount =
+        '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')} đ';
 
     final transferContent = 'WASHCARE DON $orderId';
 
@@ -55,8 +53,13 @@ class VietQrHelper {
       barrierDismissible: true,
       builder: (ctx) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           backgroundColor: ctx.cardSurface,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
@@ -74,11 +77,19 @@ class VietQrHelper {
                             color: ctx.accentSurface,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Icons.qr_code_2, color: ctx.accentColor, size: 24),
+                          child: Icon(
+                            Icons.qr_code_2,
+                            color: ctx.accentColor,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          AppSettings.text(context, 'Thanh toán VietQR', 'VietQR Payment'),
+                          AppSettings.text(
+                            context,
+                            'Thanh toán VietQR',
+                            'VietQR Payment',
+                          ),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -136,7 +147,7 @@ class VietQrHelper {
                             child: CircularProgressIndicator(
                               value: loadingProgress.expectedTotalBytes != null
                                   ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
+                                        loadingProgress.expectedTotalBytes!
                                   : null,
                             ),
                           ),
@@ -150,11 +161,21 @@ class VietQrHelper {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.qr_code_scanner, size: 64, color: Colors.grey),
+                              const Icon(
+                                Icons.qr_code_scanner,
+                                size: 64,
+                                color: Colors.grey,
+                              ),
                               const SizedBox(height: 8),
                               Text(
-                                AppSettings.text(context, 'Mã QR thanh toán', 'Payment QR'),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                AppSettings.text(
+                                  context,
+                                  'Mã QR thanh toán',
+                                  'Payment QR',
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -192,7 +213,11 @@ class VietQrHelper {
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(context, 'Số tài khoản', 'Account No'),
+                        label: AppSettings.text(
+                          context,
+                          'Số tài khoản',
+                          'Account No',
+                        ),
                         value: accountNo,
                         copyValue: accountNo,
                         isBold: true,
@@ -201,7 +226,11 @@ class VietQrHelper {
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(context, 'Chủ tài khoản', 'Account Name'),
+                        label: AppSettings.text(
+                          context,
+                          'Chủ tài khoản',
+                          'Account Name',
+                        ),
                         value: accountName,
                         copyValue: accountName,
                       ),
@@ -217,7 +246,11 @@ class VietQrHelper {
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(context, 'Nội dung CK', 'Transfer memo'),
+                        label: AppSettings.text(
+                          context,
+                          'Nội dung CK',
+                          'Transfer memo',
+                        ),
                         value: transferContent,
                         copyValue: transferContent,
                         isBold: true,
@@ -234,7 +267,9 @@ class VietQrHelper {
                     style: FilledButton.styleFrom(
                       backgroundColor: ctx.accentColor,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     onPressed: () {
                       Navigator.pop(ctx);

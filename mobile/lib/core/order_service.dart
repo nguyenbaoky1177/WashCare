@@ -13,7 +13,9 @@ class OrderService {
     try {
       final m = jsonDecode(saved) as Map<String, dynamic>;
       final at = DateTime.parse(m['at'] as String);
-      if (m['fp'] == fp && now.difference(at) < const Duration(hours: 24)) return m['key'] as String;
+      if (m['fp'] == fp && now.difference(at) < const Duration(hours: 24)) {
+        return m['key'] as String;
+      }
     } catch (_) {}
     return null;
   }
@@ -22,14 +24,26 @@ class OrderService {
   static Future<String> claimOrderKey(String fp, String fresh) async {
     final st = AccountStorage.current;
     if (st == null) return fresh;
-    final reused = reusablePendingKey(await st.readString(_pendingName), fp, DateTime.now());
+    final reused = reusablePendingKey(
+      await st.readString(_pendingName),
+      fp,
+      DateTime.now(),
+    );
     if (reused != null) return reused;
-    await st.writeString(_pendingName, jsonEncode({'key': fresh, 'fp': fp, 'at': DateTime.now().toIso8601String()}));
+    await st.writeString(
+      _pendingName,
+      jsonEncode({
+        'key': fresh,
+        'fp': fp,
+        'at': DateTime.now().toIso8601String(),
+      }),
+    );
     return fresh;
   }
 
   /// Đơn đã tạo hoặc máy chủ đã từ chối rõ ràng: không cần giữ khóa nữa.
-  static Future<void> clearOrderKey() async => AccountStorage.current?.writeString(_pendingName, '');
+  static Future<void> clearOrderKey() async =>
+      AccountStorage.current?.writeString(_pendingName, '');
 
   /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa của tiệm (cùng quy tắc với Web).
   static DateTime inOpenHours(DateTime dt, {int open = 7, int close = 21}) {
@@ -43,13 +57,26 @@ class OrderService {
   }
 
   /// Giờ giao sớm nhất: giờ lấy + thời gian xử lý lâu nhất của các dịch vụ đã chọn.
-  static DateTime earliestDelivery(DateTime pickup, int hours, {int open = 7, int close = 21}) =>
-      inOpenHours(pickup.add(Duration(hours: hours)), open: open, close: close);
+  static DateTime earliestDelivery(
+    DateTime pickup,
+    int hours, {
+    int open = 7,
+    int close = 21,
+  }) => inOpenHours(
+    pickup.add(Duration(hours: hours)),
+    open: open,
+    close: close,
+  );
 
   /// Khách đổi giờ lấy đồ khi đơn còn chờ; máy chủ dời giờ giao tương ứng và báo cho tiệm.
-  static Future<OrderModel> reschedulePickup(int orderId, DateTime pickupAt) async {
-    final res = await ApiClient.instance.put('/orders/$orderId/pickup', body: {'pickupAt': _isoLocal(pickupAt)})
-        as Map<String, dynamic>;
+  static Future<OrderModel> reschedulePickup(
+    int orderId,
+    DateTime pickupAt,
+  ) async {
+    final res = await ApiClient.instance.put(
+      '/orders/$orderId/pickup',
+      body: {'pickupAt': _isoLocal(pickupAt)},
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 
@@ -59,15 +86,17 @@ class OrderService {
   }
 
   static Future<List<OrderModel>> getActiveOrders() async {
-    final res =
-        await ApiClient.instance.get('/orders/active') as List<dynamic>;
+    final res = await ApiClient.instance.get('/orders/active') as List<dynamic>;
     return res
         .whereType<Map<String, dynamic>>()
         .map(OrderModel.fromJson)
         .toList();
   }
 
-  static Future<List<OrderModel>> getOrders({String? status, int page = 1}) async {
+  static Future<List<OrderModel>> getOrders({
+    String? status,
+    int page = 1,
+  }) async {
     final query = StringBuffer('/orders?page=$page');
     if (status != null && status.isNotEmpty) {
       query.write('&status=$status');
@@ -82,9 +111,9 @@ class OrderService {
   }
 
   static Future<OrderModel?> getOrderDetail(int orderId) async {
-    final res =
-        await ApiClient.instance.get('/orders/$orderId')
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.get(
+      '/orders/$orderId',
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 
@@ -104,22 +133,20 @@ class OrderService {
         .map((i) => {'serviceId': i['serviceId'], 'quantity': i['quantity']})
         .toList();
     final method = paymentMethod == 'vietqr' ? 'Transfer' : 'Cash';
-    final res =
-        await ApiClient.instance.post(
-              '/orders',
-              headers: {'Idempotency-Key': idempotencyKey},
-              body: {
-                'contactName': customerName.trim(),
-                'phone': phone.trim(),
-                'address': address.trim(),
-                'pickupAt': _isoLocal(pickupTime),
-                'deliveryAt': _isoLocal(deliveryTime),
-                'note': note.trim(),
-                'paymentMethod': method,
-                'items': apiItems,
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/orders',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {
+        'contactName': customerName.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+        'pickupAt': _isoLocal(pickupTime),
+        'deliveryAt': _isoLocal(deliveryTime),
+        'note': note.trim(),
+        'paymentMethod': method,
+        'items': apiItems,
+      },
+    ) as Map<String, dynamic>;
 
     return ((res['id'] as num).toInt(), (res['total'] as num).toDouble());
   }
@@ -128,9 +155,9 @@ class OrderService {
     final query = reason != null && reason.isNotEmpty
         ? '?reason=${Uri.encodeQueryComponent(reason)}'
         : '';
-    final res =
-        await ApiClient.instance.post('/orders/$orderId/cancel$query')
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/orders/$orderId/cancel$query',
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 
@@ -140,27 +167,23 @@ class OrderService {
     required double amount,
     String? note,
   }) async {
-    final res =
-        await ApiClient.instance.post(
-              '/orders/$orderId/decision',
-              body: {
-                'approve': approve,
-                'amount': amount,
-                'note': note ?? '',
-                if (!approve)
-                  'returnAt': _isoLocal(
-                    DateTime.now().add(const Duration(hours: 1)),
-                  ),
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/orders/$orderId/decision',
+      body: {
+        'approve': approve,
+        'amount': amount,
+        'note': note ?? '',
+        if (!approve)
+          'returnAt': _isoLocal(DateTime.now().add(const Duration(hours: 1))),
+      },
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 
   static Future<OrderModel> reportTransfer(int orderId) async {
-    final res =
-        await ApiClient.instance.post('/orders/$orderId/report-transfer')
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/orders/$orderId/report-transfer',
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 
@@ -169,12 +192,10 @@ class OrderService {
     required String type,
     required String note,
   }) async {
-    final res =
-        await ApiClient.instance.post(
-              '/orders/$orderId/complaint',
-              body: {'type': type, 'note': note},
-            )
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/orders/$orderId/complaint',
+      body: {'type': type, 'note': note},
+    ) as Map<String, dynamic>;
     return OrderModel.fromJson(res);
   }
 }

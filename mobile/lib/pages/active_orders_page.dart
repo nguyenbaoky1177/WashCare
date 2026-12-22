@@ -29,7 +29,8 @@ class ActiveOrdersPage extends StatefulWidget {
 
 class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
   late Future<List<OrderModel>> _ordersFuture;
-  String _selectedFilter = 'all'; // all | quoted | active | completed | cancelled
+  String _selectedFilter =
+      'all'; // all | quoted | active | completed | cancelled
   final _searchCtrl = TextEditingController();
   final Set<int> _cancelling = {};
   Map<int, ReviewModel> _reviews = {};
@@ -42,7 +43,9 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
     // Realtime báo có thay đổi thì tải lại; polling 60 giây chỉ là dự phòng khi mất kết nối realtime.
     RealtimeService.orderTick.addListener(_onTick);
     _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (mounted && widget.isVisible && !RealtimeService.connected) _refreshOrders();
+      if (mounted && widget.isVisible && !RealtimeService.connected) {
+        _refreshOrders();
+      }
     });
   }
 
@@ -83,7 +86,11 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
 
   Future<void> _refreshOrders() async {
     final future = _loadOrders();
-    if (mounted) setState(() { _ordersFuture = future; });
+    if (mounted) {
+      setState(() {
+        _ordersFuture = future;
+      });
+    }
     try {
       await future;
     } catch (_) {}
@@ -121,9 +128,8 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
       _refreshOrders();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hủy đơn thất bại: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Hủy đơn thất bại: $e')));
     } finally {
       if (mounted) setState(() => _cancelling.remove(order.id));
     }
@@ -167,126 +173,143 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.pageSurface,
-        body: FutureBuilder<List<OrderModel>>(
-          future: _ordersFuture,
-          builder: (context, snap) {
-            final all = snap.data ?? _lastOrders;
-            final filtered = _applyFilter(all);
-            final activeCount = all.where((o) => o.isActive).length;
-            final quotedCount = all.where((o) => o.isQuoted).length;
-            final doneCount = all.where((o) => o.isCompleted).length;
+        body: StatusBarScrim(
+          child: FutureBuilder<List<OrderModel>>(
+            future: _ordersFuture,
+            builder: (context, snap) {
+              final all = snap.data ?? _lastOrders;
+              final filtered = _applyFilter(all);
+              final activeCount = all.where((o) => o.isActive).length;
+              final quotedCount = all.where((o) => o.isQuoted).length;
+              final doneCount = all.where((o) => o.isCompleted).length;
 
-            return RefreshIndicator(
-              edgeOffset: topPad + 20,
-              onRefresh: _refreshOrders,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: _buildCurvedHeader(
-                      topPad: topPad,
-                      activeCount: activeCount,
-                      quotedCount: quotedCount,
-                      doneCount: doneCount,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                      child: _buildFilterPills(
-                        allCount: all.length,
-                        quotedCount: quotedCount,
+              return RefreshIndicator(
+                edgeOffset: topPad + 20,
+                onRefresh: _refreshOrders,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _buildCurvedHeader(
+                        topPad: topPad,
                         activeCount: activeCount,
+                        quotedCount: quotedCount,
                         doneCount: doneCount,
-                        cancelledCount: all.where((o) => o.isCancelled).length,
                       ),
                     ),
-                  ),
-                  if (snap.hasError && all.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: Material(
-                          color: Colors.orange.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          child: ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.wifi_off_rounded, color: Colors.orange),
-                            title: const Text('Chưa cập nhật được, đang hiện dữ liệu lần trước'),
-                            trailing: TextButton(onPressed: _refreshOrders, child: const Text('Thử lại')),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                        child: _buildFilterPills(
+                          allCount: all.length,
+                          quotedCount: quotedCount,
+                          activeCount: activeCount,
+                          doneCount: doneCount,
+                          cancelledCount: all
+                              .where((o) => o.isCancelled)
+                              .length,
+                        ),
+                      ),
+                    ),
+                    if (snap.hasError && all.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                          child: Material(
+                            color: Colors.orange.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            child: ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.wifi_off_rounded,
+                                color: Colors.orange,
+                              ),
+                              title: const Text(
+                                'Chưa cập nhật được, đang hiện dữ liệu lần trước',
+                              ),
+                              trailing: TextButton(
+                                onPressed: _refreshOrders,
+                                child: const Text('Thử lại'),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  if (snap.connectionState == ConnectionState.waiting &&
-                      all.isEmpty)
-                    const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: WashCareSkeletonList(count: 4, cardHeight: 120),
-                      ),
-                    )
-                  else if (snap.hasError && all.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: WashCareStateView(
-                        icon: Icons.wifi_off_rounded,
-                        title: 'Chưa tải được đơn hàng',
-                        message:
-                            'Kiểm tra kết nối máy chủ WashCare và thử lại.',
-                        actionLabel: 'Thử lại',
-                        onAction: _refreshOrders,
-                        isError: true,
-                      ),
-                    )
-                  else if (filtered.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: WashCareStateView(
-                        icon: Icons.local_laundry_service_outlined,
-                        title: all.isEmpty
-                            ? 'Bạn chưa có đơn hàng nào'
-                            : 'Không có đơn phù hợp',
-                        message: all.isEmpty
-                            ? 'Đặt đơn giặt ủi đầu tiên để theo dõi tiến độ trực tiếp tại đây.'
-                            : 'Thử đổi bộ lọc hoặc từ khóa tìm kiếm.',
-                        actionLabel: all.isEmpty ? 'Đặt đơn ngay' : 'Xem tất cả',
-                        onAction: () async {
-                          if (all.isEmpty) {
-                            final placed = await Navigator.push<bool>(
-                              context,
-                              washCareRoute(const OrderPage()),
-                            );
-                            if (placed == true && mounted) _refreshOrders();
-                          } else {
-                            setState(() {
-                              _selectedFilter = 'all';
-                              _searchCtrl.clear();
-                            });
-                          }
-                        },
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        4,
-                        16,
-                        MediaQuery.paddingOf(context).bottom + 108,
-                      ),
-                      sliver: SliverList.builder(
-                        itemCount: filtered.length,
-                        itemBuilder: (context, idx) => WashCareFadeSlide(
-                          delayMs: (idx * 35).clamp(0, 210),
-                          child: _buildOrderCard(filtered[idx]),
+                    if (snap.connectionState == ConnectionState.waiting &&
+                        all.isEmpty)
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: WashCareSkeletonList(
+                            count: 4,
+                            cardHeight: 120,
+                          ),
+                        ),
+                      )
+                    else if (snap.hasError && all.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: WashCareStateView(
+                          icon: Icons.wifi_off_rounded,
+                          title: 'Chưa tải được đơn hàng',
+                          message:
+                              'Kiểm tra kết nối máy chủ WashCare và thử lại.',
+                          actionLabel: 'Thử lại',
+                          onAction: _refreshOrders,
+                          isError: true,
+                        ),
+                      )
+                    else if (filtered.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: WashCareStateView(
+                          icon: Icons.local_laundry_service_outlined,
+                          title: all.isEmpty
+                              ? 'Bạn chưa có đơn hàng nào'
+                              : 'Không có đơn phù hợp',
+                          message: all.isEmpty
+                              ? 'Đặt đơn giặt ủi đầu tiên để theo dõi tiến độ trực tiếp tại đây.'
+                              : 'Thử đổi bộ lọc hoặc từ khóa tìm kiếm.',
+                          actionLabel: all.isEmpty
+                              ? 'Đặt đơn ngay'
+                              : 'Xem tất cả',
+                          onAction: () async {
+                            if (all.isEmpty) {
+                              final placed = await Navigator.push<bool>(
+                                context,
+                                washCareRoute(const OrderPage()),
+                              );
+                              if (placed == true && mounted) _refreshOrders();
+                            } else {
+                              setState(() {
+                                _selectedFilter = 'all';
+                                _searchCtrl.clear();
+                              });
+                            }
+                          },
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          4,
+                          16,
+                          MediaQuery.paddingOf(context).bottom + 108,
+                        ),
+                        sliver: SliverList.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (context, idx) => WashCareFadeSlide(
+                            delayMs: (idx * 35).clamp(0, 210),
+                            child: _buildOrderCard(filtered[idx]),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            );
-          },
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -508,7 +531,11 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(Icons.schedule_rounded, size: 14, color: context.mutedColor),
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 14,
+                  color: context.mutedColor,
+                ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(

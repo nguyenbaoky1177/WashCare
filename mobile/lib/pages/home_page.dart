@@ -50,7 +50,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onTick() {
-    if (mounted && widget.isVisible) setState(() { _activeOrdersFuture = _loadActiveOrders(); });
+    if (mounted && widget.isVisible) {
+      setState(() {
+        _activeOrdersFuture = _loadActiveOrders();
+      });
+    }
   }
 
   @override
@@ -246,17 +250,25 @@ class _HomePageState extends State<HomePage> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: itemType,
-                          decoration: const InputDecoration(labelText: 'Loại đồ'),
-                          items: const [
-                            'quần áo',
-                            'vest',
-                            'đầm',
-                            'giày',
-                            'chăn',
-                            'gấu bông',
-                          ]
-                              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                              .toList(),
+                          decoration: const InputDecoration(
+                            labelText: 'Loại đồ',
+                          ),
+                          items:
+                              const [
+                                    'quần áo',
+                                    'vest',
+                                    'đầm',
+                                    'giày',
+                                    'chăn',
+                                    'gấu bông',
+                                  ]
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v,
+                                      child: Text(v),
+                                    ),
+                                  )
+                                  .toList(),
                           onChanged: (v) =>
                               setSheet(() => itemType = v ?? 'quần áo'),
                         ),
@@ -268,9 +280,15 @@ class _HomePageState extends State<HomePage> {
                           decoration: const InputDecoration(
                             labelText: 'Chất liệu',
                           ),
-                          items: const ['cotton', 'lụa', 'len', 'da', 'jean', 'dạ']
-                              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                              .toList(),
+                          items:
+                              const ['cotton', 'lụa', 'len', 'da', 'jean', 'dạ']
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v,
+                                      child: Text(v),
+                                    ),
+                                  )
+                                  .toList(),
                           onChanged: (v) =>
                               setSheet(() => material = v ?? 'cotton'),
                         ),
@@ -387,229 +405,248 @@ class _HomePageState extends State<HomePage> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: context.pageSurface,
-        body: RefreshIndicator(
-          edgeOffset: topPad + 20,
-          onRefresh: _refresh,
-          child: FutureBuilder<List<ServiceModel>>(
-            future: _servicesFuture,
-            builder: (context, svcSnap) {
-              final allServices = svcSnap.data ?? [];
-              final categories = [
-                '',
-                ...allServices
-                    .map((s) => s.category)
-                    .where((c) => c.isNotEmpty)
-                    .toSet(),
-              ];
-              final q = _searchCtrl.text.trim().toLowerCase();
-              final filtered = allServices.where((s) {
-                final okCat =
-                    _selectedCategory.isEmpty || s.category == _selectedCategory;
-                final okQ = q.isEmpty ||
-                    s.name.toLowerCase().contains(q) ||
-                    s.description.toLowerCase().contains(q);
-                return okCat && okQ;
-              }).toList();
-              final showBento =
-                  _selectedCategory.isEmpty && q.isEmpty && filtered.length >= 3;
+        body: StatusBarScrim(
+          color: const Color(0xFF07132B),
+          child: RefreshIndicator(
+            edgeOffset: topPad + 20,
+            onRefresh: _refresh,
+            child: FutureBuilder<List<ServiceModel>>(
+              future: _servicesFuture,
+              builder: (context, svcSnap) {
+                final allServices = svcSnap.data ?? [];
+                final categories = [
+                  '',
+                  ...allServices
+                      .map((s) => s.category)
+                      .where((c) => c.isNotEmpty)
+                      .toSet(),
+                ];
+                final q = _searchCtrl.text.trim().toLowerCase();
+                final filtered = allServices.where((s) {
+                  final okCat =
+                      _selectedCategory.isEmpty ||
+                      s.category == _selectedCategory;
+                  final okQ =
+                      q.isEmpty ||
+                      s.name.toLowerCase().contains(q) ||
+                      s.description.toLowerCase().contains(q);
+                  return okCat && okQ;
+                }).toList();
+                final showBento =
+                    _selectedCategory.isEmpty &&
+                    q.isEmpty &&
+                    filtered.length >= 3;
 
-              return ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  // 1. IMMERSIVE FULL-BLEED CURVED HERO WITH 60FPS ANIMATED WASHER
-                  _buildImmersiveHero(topPad, allServices),
-                  const PushDeniedCard(),
+                return ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    // 1. IMMERSIVE FULL-BLEED CURVED HERO WITH 60FPS ANIMATED WASHER
+                    _buildImmersiveHero(topPad, allServices),
+                    const PushDeniedCard(),
 
-                  // 2. LIVE ORDER TRACKER WITH 7-STAGE VISUAL TIMELINE
-                  FutureBuilder<List<OrderModel>>(
-                    future: _activeOrdersFuture,
-                    builder: (context, snap) {
-                      final orders = snap.data ?? [];
-                      if (orders.isEmpty) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                        child: WashCareFadeSlide(
-                          delayMs: 60,
-                          child: _buildActiveOrdersSpotlight(orders),
-                        ),
-                      );
-                    },
-                  ),
+                    // 2. LIVE ORDER TRACKER WITH 7-STAGE VISUAL TIMELINE
+                    FutureBuilder<List<OrderModel>>(
+                      future: _activeOrdersFuture,
+                      builder: (context, snap) {
+                        final orders = snap.data ?? [];
+                        if (orders.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: WashCareFadeSlide(
+                            delayMs: 60,
+                            child: _buildActiveOrdersSpotlight(orders),
+                          ),
+                        );
+                      },
+                    ),
 
-                  // 3. SERVICES BENTO GRID & VISUAL GALLERY
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'DỊCH VỤ NỔI BẬT',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.5,
-                                      color: primaryBlue,
+                    // 3. SERVICES BENTO GRID & VISUAL GALLERY
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'DỊCH VỤ NỔI BẬT',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.5,
+                                        color: primaryBlue,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    AppSettings.text(
-                                      context,
-                                      'Chọn gói giặt phù hợp',
-                                      'Choose your care package',
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      AppSettings.text(
+                                        context,
+                                        'Chọn gói giặt phù hợp',
+                                        'Choose your care package',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.5,
+                                        color: context.headingColor,
+                                      ),
                                     ),
-                                    style: TextStyle(
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.5,
-                                      color: context.headingColor,
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _searchCtrl,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              hintText:
+                                  'Tìm nhanh: giặt sấy, vest, sneaker, chăn...',
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                              ),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() {});
+                                      },
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          if (categories.length > 1) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 36,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: categories.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (context, idx) {
+                                  final cat = categories[idx];
+                                  final active = _selectedCategory == cat;
+                                  return ChoiceChip(
+                                    label: Text(cat.isEmpty ? 'Tất cả' : cat),
+                                    selected: active,
+                                    showCheckmark: false,
+                                    selectedColor: darkBlue,
+                                    backgroundColor: context.cardSurface,
+                                    labelStyle: TextStyle(
+                                      color: active
+                                          ? Colors.white
+                                          : context.detailColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
                                     ),
-                                  ),
-                                ],
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                      side: BorderSide(
+                                        color: active
+                                            ? darkBlue
+                                            : context.cardOutline,
+                                      ),
+                                    ),
+                                    onSelected: (_) {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _selectedCategory = cat);
+                                    },
+                                  );
+                                },
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _searchCtrl,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            hintText: 'Tìm nhanh: giặt sấy, vest, sneaker, chăn...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            suffixIcon: _searchCtrl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 18),
-                                    onPressed: () {
-                                      _searchCtrl.clear();
-                                      setState(() {});
-                                    },
-                                  )
-                                : null,
-                          ),
-                        ),
-                        if (categories.length > 1) ...[
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 36,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: categories.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (context, idx) {
-                                final cat = categories[idx];
-                                final active = _selectedCategory == cat;
-                                return ChoiceChip(
-                                  label: Text(cat.isEmpty ? 'Tất cả' : cat),
-                                  selected: active,
-                                  showCheckmark: false,
-                                  selectedColor: darkBlue,
-                                  backgroundColor: context.cardSurface,
-                                  labelStyle: TextStyle(
-                                    color: active
-                                        ? Colors.white
-                                        : context.detailColor,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(999),
-                                    side: BorderSide(
-                                      color: active
-                                          ? darkBlue
-                                          : context.cardOutline,
-                                    ),
-                                  ),
-                                  onSelected: (_) {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _selectedCategory = cat);
-                                  },
-                                );
-                              },
+                        ],
+                      ),
+                    ),
+
+                    if (svcSnap.connectionState == ConnectionState.waiting &&
+                        allServices.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        child: WashCareSkeletonList(count: 3, cardHeight: 100),
+                      )
+                    else if (svcSnap.hasError && allServices.isEmpty)
+                      WashCareStateView(
+                        icon: Icons.wifi_off_rounded,
+                        title: 'Chưa tải được bảng giá',
+                        message:
+                            'Kiểm tra kết nối máy chủ WashCare rồi thử lại.',
+                        actionLabel: 'Thử lại',
+                        onAction: _refresh,
+                        isError: true,
+                      )
+                    else if (filtered.isEmpty)
+                      WashCareStateView(
+                        icon: Icons.search_off_rounded,
+                        title: 'Không tìm thấy dịch vụ',
+                        message: 'Thử từ khóa khác hoặc chọn "Tất cả".',
+                        actionLabel: 'Xem tất cả',
+                        onAction: () => setState(() {
+                          _selectedCategory = '';
+                          _searchCtrl.clear();
+                        }),
+                      )
+                    else ...[
+                      if (showBento) ...[
+                        // Asymmetric Bento Spotlight Row (1 tall featured + 2 stacked visual tiles)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: WashCareFadeSlide(
+                            delayMs: 100,
+                            child: _buildBentoSpotlight(
+                              filtered.take(3).toList(),
                             ),
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  if (svcSnap.connectionState == ConnectionState.waiting &&
-                      allServices.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      child: WashCareSkeletonList(count: 3, cardHeight: 100),
-                    )
-                  else if (svcSnap.hasError && allServices.isEmpty)
-                    WashCareStateView(
-                      icon: Icons.wifi_off_rounded,
-                      title: 'Chưa tải được bảng giá',
-                      message: 'Kiểm tra kết nối máy chủ WashCare rồi thử lại.',
-                      actionLabel: 'Thử lại',
-                      onAction: _refresh,
-                      isError: true,
-                    )
-                  else if (filtered.isEmpty)
-                    WashCareStateView(
-                      icon: Icons.search_off_rounded,
-                      title: 'Không tìm thấy dịch vụ',
-                      message: 'Thử từ khóa khác hoặc chọn "Tất cả".',
-                      actionLabel: 'Xem tất cả',
-                      onAction: () => setState(() {
-                        _selectedCategory = '';
-                        _searchCtrl.clear();
-                      }),
-                    )
-                  else ...[
-                    if (showBento) ...[
-                      // Asymmetric Bento Spotlight Row (1 tall featured + 2 stacked visual tiles)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        child: WashCareFadeSlide(
-                          delayMs: 100,
-                          child: _buildBentoSpotlight(filtered.take(3).toList()),
                         ),
-                      ),
-                      if (filtered.length > 3)
+                        if (filtered.length > 3)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: _buildPhotoGrid(filtered.skip(3).toList()),
+                          ),
+                      ] else
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _buildPhotoGrid(filtered.skip(3).toList()),
+                          child: _buildPhotoGrid(filtered),
                         ),
-                    ] else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: _buildPhotoGrid(filtered),
-                      ),
-                  ],
+                    ],
 
-                  // 4. HOLOGRAPHIC VIP LOYALTY MEMBERSHIP CARD
-                  if (_loyalty != null && _loyalty!.everyOrders > 0)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                      child: WashCareFadeSlide(
-                        delayMs: 140,
-                        child: WashCareVipCard(loyalty: _loyalty!),
+                    // 4. HOLOGRAPHIC VIP LOYALTY MEMBERSHIP CARD
+                    if (_loyalty != null && _loyalty!.everyOrders > 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                        child: WashCareFadeSlide(
+                          delayMs: 140,
+                          child: WashCareVipCard(loyalty: _loyalty!),
+                        ),
                       ),
+
+                    // 5. COMPACT FOOTER SUPPORT BAR
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: _buildFooterSupport(),
                     ),
 
-                  // 5. COMPACT FOOTER SUPPORT BAR
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: _buildFooterSupport(),
-                  ),
-
-                  // Safe clearance for Floating Glass Bottom Navigation
-                  SizedBox(height: MediaQuery.paddingOf(context).bottom + 104),
-                ],
-              );
-            },
+                    // Safe clearance for Floating Glass Bottom Navigation
+                    SizedBox(
+                      height: MediaQuery.paddingOf(context).bottom + 104,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -705,17 +742,29 @@ class _HomePageState extends State<HomePage> {
                                       right: 3,
                                       top: 3,
                                       child: Container(
-                                        constraints: const BoxConstraints(minWidth: 17),
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 17,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 1,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: amberAccent,
-                                          borderRadius: BorderRadius.circular(9),
+                                          borderRadius: BorderRadius.circular(
+                                            9,
+                                          ),
                                         ),
                                         child: Text(
                                           unread > 99 ? '99+' : '$unread',
                                           textAlign: TextAlign.center,
-                                          semanticsLabel: '$unread thông báo chưa đọc',
-                                          style: const TextStyle(color: Color(0xFF1F1300), fontSize: 10.5, fontWeight: FontWeight.w800),
+                                          semanticsLabel:
+                                              '$unread thông báo chưa đọc',
+                                          style: const TextStyle(
+                                            color: Color(0xFF1F1300),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -775,7 +824,12 @@ class _HomePageState extends State<HomePage> {
                           const Text.rich(
                             TextSpan(
                               text: 'Giặt sạch, thơm lâu, ',
-                              children: [TextSpan(text: 'giao tận cửa.', style: TextStyle(color: Color(0xFF7DD3FC)))],
+                              children: [
+                                TextSpan(
+                                  text: 'giao tận cửa.',
+                                  style: TextStyle(color: Color(0xFF7DD3FC)),
+                                ),
+                              ],
                             ),
                             style: TextStyle(
                               color: Colors.white,
@@ -882,13 +936,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openOrder(OrderModel o) async {
-    await Navigator.push(context, washCareRoute(CustomerOrderDetailPage(order: o)));
+    await Navigator.push(
+      context,
+      washCareRoute(CustomerOrderDetailPage(order: o)),
+    );
     _refresh();
   }
 
   /// Đơn cần khách làm gì đó (xác nhận báo giá) luôn đứng đầu; các đơn khác hiện dạng dòng gọn.
   Widget _buildActiveOrdersSpotlight(List<OrderModel> all) {
-    final orders = [...all.where((o) => o.isQuoted), ...all.where((o) => !o.isQuoted)];
+    final orders = [
+      ...all.where((o) => o.isQuoted),
+      ...all.where((o) => !o.isQuoted),
+    ];
     final primary = orders.first;
     final others = orders.skip(1).take(2).toList();
     final extraCount = orders.length - 1 - others.length;
@@ -902,21 +962,43 @@ class _HomePageState extends State<HomePage> {
               color: o.isQuoted ? const Color(0xFFFFFBEB) : context.cardSurface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(WashCareTokens.rLg),
-                side: BorderSide(color: o.isQuoted ? const Color(0xFFF59E0B) : context.cardOutline),
+                side: BorderSide(
+                  color: o.isQuoted
+                      ? const Color(0xFFF59E0B)
+                      : context.cardOutline,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openOrder(o),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
-                      Text(o.displayCode, style: TextStyle(fontWeight: FontWeight.w800, color: context.headingColor)),
+                      Text(
+                        o.displayCode,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: context.headingColor,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       OrderStatusBadge(order: o, fontSize: 11),
                       const Spacer(),
-                      Text(o.formattedTotalPrice, style: TextStyle(fontWeight: FontWeight.w700, color: context.detailColor)),
-                      Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+                      Text(
+                        o.formattedTotalPrice,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: context.detailColor,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: context.mutedColor,
+                      ),
                     ],
                   ),
                 ),
@@ -928,7 +1010,11 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               '+ $extraCount đơn khác trong mục Đơn hàng',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.mutedColor),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.mutedColor,
+              ),
             ),
           ),
       ],
@@ -1002,7 +1088,11 @@ class _HomePageState extends State<HomePage> {
             if (primary.isQuoted) ...[
               Text(
                 'Tiệm đã cân đồ và chờ bạn đồng ý giá trước khi giặt.',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.brown.shade700),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.brown.shade700,
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -1103,7 +1193,11 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 const Spacer(),
-                Icon(Icons.schedule_rounded, size: 15, color: context.mutedColor),
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 15,
+                  color: context.mutedColor,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   'Xử lý ~${s.estimatedHours} giờ',
@@ -1143,7 +1237,10 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(
                       'Đơn giá niêm yết',
-                      style: TextStyle(fontSize: 11.5, color: context.mutedColor),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.mutedColor,
+                      ),
                     ),
                     Text(
                       '${s.formattedPrice}đ / ${s.unit}',
@@ -1420,7 +1517,9 @@ class _HomePageState extends State<HomePage> {
     if (text.contains('hấp') || text.contains('vest') || text.contains('đầm')) {
       return const [Color(0xFF3730A3), Color(0xFF6366F1)];
     }
-    if (text.contains('gia dụng') || text.contains('chăn') || text.contains('gấu')) {
+    if (text.contains('gia dụng') ||
+        text.contains('chăn') ||
+        text.contains('gấu')) {
       return const [Color(0xFF0369A1), Color(0xFF06B6D4)];
     }
     if (text.contains('ủi')) {

@@ -20,7 +20,8 @@ class MainNavigationPage extends StatefulWidget {
   State<MainNavigationPage> createState() => _MainNavigationPageState();
 }
 
-class _MainNavigationPageState extends State<MainNavigationPage> with WidgetsBindingObserver {
+class _MainNavigationPageState extends State<MainNavigationPage>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
   final Set<int> _loadedTabs = {0};
 
@@ -31,7 +32,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> with WidgetsBin
     RealtimeService.start();
     PushService.onLogin();
     // Người dùng nhấn thông báo khi chưa đăng nhập: mở đơn đó ngay sau khi vào app.
-    WidgetsBinding.instance.addPostFrameCallback((_) => AppNav.consumePending());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => AppNav.consumePending(),
+    );
   }
 
   @override
@@ -170,8 +173,12 @@ class _MainNavigationPageState extends State<MainNavigationPage> with WidgetsBin
                                         item.$3,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: active ? Colors.white : context.mutedColor,
-                                          fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                                          color: active
+                                              ? Colors.white
+                                              : context.mutedColor,
+                                          fontWeight: active
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
                                           fontSize: 12,
                                         ),
                                       ),

@@ -48,11 +48,41 @@ void main() {
 
     test('rating labels and colors for different star values', () {
       final now = DateTime(2026, 1, 1);
-      final r5 = ReviewModel(orderId: 1, userId: 'u', rating: 5, comment: '', createdAt: now);
-      final r4 = ReviewModel(orderId: 1, userId: 'u', rating: 4, comment: '', createdAt: now);
-      final r3 = ReviewModel(orderId: 1, userId: 'u', rating: 3, comment: '', createdAt: now);
-      final r2 = ReviewModel(orderId: 1, userId: 'u', rating: 2, comment: '', createdAt: now);
-      final r1 = ReviewModel(orderId: 1, userId: 'u', rating: 1, comment: '', createdAt: now);
+      final r5 = ReviewModel(
+        orderId: 1,
+        userId: 'u',
+        rating: 5,
+        comment: '',
+        createdAt: now,
+      );
+      final r4 = ReviewModel(
+        orderId: 1,
+        userId: 'u',
+        rating: 4,
+        comment: '',
+        createdAt: now,
+      );
+      final r3 = ReviewModel(
+        orderId: 1,
+        userId: 'u',
+        rating: 3,
+        comment: '',
+        createdAt: now,
+      );
+      final r2 = ReviewModel(
+        orderId: 1,
+        userId: 'u',
+        rating: 2,
+        comment: '',
+        createdAt: now,
+      );
+      final r1 = ReviewModel(
+        orderId: 1,
+        userId: 'u',
+        rating: 1,
+        comment: '',
+        createdAt: now,
+      );
 
       expect(r5.ratingLabel, 'Tuyệt vời');
       expect(r4.ratingLabel, 'Hài lòng');

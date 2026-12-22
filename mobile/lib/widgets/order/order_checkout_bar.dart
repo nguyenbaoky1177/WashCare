@@ -27,7 +27,12 @@ class OrderCheckoutBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 12),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        MediaQuery.paddingOf(context).bottom + 12,
+      ),
       decoration: BoxDecoration(
         color: context.cardSurface,
         border: Border(top: BorderSide(color: context.cardOutline)),
@@ -55,7 +60,11 @@ class OrderCheckoutBar extends StatelessWidget {
                       total,
                       key: ValueKey(total),
                       maxLines: 1,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: primaryBlue),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: primaryBlue,
+                      ),
                     ),
                   ),
                 ),
@@ -72,8 +81,15 @@ class OrderCheckoutBar extends StatelessWidget {
             ),
             onPressed: submitting ? null : onAction,
             child: submitting
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    actionLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
           ),
         ],
       ),

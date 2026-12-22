@@ -55,7 +55,11 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'WC';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts[parts.length - 2][0]}${parts.last[0]}'.toUpperCase();
@@ -310,7 +314,8 @@ class _AccountPageState extends State<AccountPage> {
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
     final name = _profile?.displayName() ?? 'Khách hàng';
-    final email = _profile?.email ?? ApiClient.instance.currentUser?.email ?? '';
+    final email =
+        _profile?.email ?? ApiClient.instance.currentUser?.email ?? '';
     final phone = _profile?.phone ?? '';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -319,205 +324,207 @@ class _AccountPageState extends State<AccountPage> {
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.pageSurface,
-        body: RefreshIndicator(
-          edgeOffset: topPad + 20,
-          onRefresh: () => _load(force: true),
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              // 1. AIRY LIGHT EDITORIAL PROFILE HEADER (lets VIP Card be the dark jewel centerpiece)
-              Container(
-                color: context.cardSurface,
-                padding: EdgeInsets.fromLTRB(20, topPad + 18, 20, 20),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: brandGradient,
-                        shape: BoxShape.circle,
-                        boxShadow: WashCareTokens.brandShadow,
-                      ),
-                      child: Text(
-                        _initials(name),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: context.headingColor,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          if (email.isNotEmpty)
-                            Text(
-                              email,
-                              style: TextStyle(
-                                color: context.mutedColor,
-                                fontSize: 13,
-                              ),
-                            ),
-                          if (phone.isNotEmpty)
-                            Text(
-                              phone,
-                              style: TextStyle(
-                                color: context.mutedColor,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _busy ? null : _editProfile,
-                      style: TextButton.styleFrom(
-                        backgroundColor: paleBlue,
-                        foregroundColor: brandDark,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Sửa',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const PushDeniedCard(),
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: WashCareSkeletonList(count: 3, cardHeight: 84),
-                )
-              else
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    16,
-                    16,
-                    MediaQuery.paddingOf(context).bottom + 128,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        body: StatusBarScrim(
+          child: RefreshIndicator(
+            edgeOffset: topPad + 20,
+            onRefresh: () => _load(force: true),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                // 1. AIRY LIGHT EDITORIAL PROFILE HEADER (lets VIP Card be the dark jewel centerpiece)
+                Container(
+                  color: context.cardSurface,
+                  padding: EdgeInsets.fromLTRB(20, topPad + 18, 20, 20),
+                  child: Row(
                     children: [
-                      // 2. HOLOGRAPHIC VIP CARD
-                      if (_loyalty != null && _loyalty!.everyOrders > 0) ...[
-                        WashCareVipCard(loyalty: _loyalty!),
-                        const SizedBox(height: 18),
-                      ],
-
-                      // 3. GROUPED ACCOUNT SETTINGS
-                      _groupLabel('TÀI KHOẢN'),
-                      _settingsGroup([
-                        _tile(
-                          icon: Icons.person_outline_rounded,
-                          title: 'Thông tin cá nhân',
-                          subtitle: _profile?.address.isNotEmpty == true
-                              ? _profile!.address
-                              : 'Cập nhật tên, SĐT, địa chỉ',
-                          onTap: _editProfile,
+                      Container(
+                        width: 60,
+                        height: 60,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: brandGradient,
+                          shape: BoxShape.circle,
+                          boxShadow: WashCareTokens.brandShadow,
                         ),
-                        _tile(
-                          icon: Icons.bookmark_outline_rounded,
-                          title: 'Sổ địa chỉ giao nhận',
-                          subtitle: 'Quản lý địa chỉ nhận & trả đồ',
-                          onTap: () => Navigator.push(
-                            context,
-                            washCareRoute(const SavedAddressesPage()),
+                        child: Text(
+                          _initials(name),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        _tile(
-                          icon: Icons.lock_outline_rounded,
-                          title: 'Đổi mật khẩu',
-                          subtitle: 'Bảo mật tài khoản WashCare',
-                          onTap: _changePassword,
-                        ),
-                      ]),
-                      const SizedBox(height: 16),
-
-                      // 4. GROUPED PREFERENCES & SUPPORT
-                      _groupLabel('TIỆN ÍCH & HỖ TRỢ'),
-                      _settingsGroup([
-                        _tile(
-                          icon: Icons.palette_outlined,
-                          title: AppSettings.text(
-                            context,
-                            'Giao diện & Ngôn ngữ',
-                            'Theme & Language',
-                          ),
-                          subtitle: 'Chế độ sáng/tối, Tiếng Việt / English',
-                          onTap: () => ThemeLanguageBottomSheet.show(context),
-                        ),
-                        _tile(
-                          icon: Icons.call_outlined,
-                          title: 'Gọi hotline tiệm',
-                          subtitle: _shop.shopPhone.isNotEmpty
-                              ? '${_shop.shopPhone} · ${_shop.hoursLabel}'
-                              : 'Hỗ trợ khách hàng ${_shop.hoursLabel}',
-                          onTap: _callHotline,
-                        ),
-                      ]),
-                      const SizedBox(height: 18),
-
-                      // 5. SIGN OUT PILL BUTTON
-                      WashCareScaleTap(
-                        onTap: _signOut,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEE2E2),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFFCA5A5),
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.logout_rounded,
-                                color: Color(0xFFB91C1C),
-                                size: 20,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                color: context.headingColor,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
                               ),
-                              SizedBox(width: 8),
+                            ),
+                            if (email.isNotEmpty)
                               Text(
-                                'Đăng xuất',
+                                email,
                                 style: TextStyle(
-                                  color: Color(0xFFB91C1C),
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
+                                  color: context.mutedColor,
+                                  fontSize: 13,
                                 ),
                               ),
-                            ],
+                            if (phone.isNotEmpty)
+                              Text(
+                                phone,
+                                style: TextStyle(
+                                  color: context.mutedColor,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _busy ? null : _editProfile,
+                        style: TextButton.styleFrom(
+                          backgroundColor: paleBlue,
+                          foregroundColor: brandDark,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
                           ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Sửa',
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
                   ),
                 ),
-            ],
+
+                const PushDeniedCard(),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: WashCareSkeletonList(count: 3, cardHeight: 84),
+                  )
+                else
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      16,
+                      16,
+                      MediaQuery.paddingOf(context).bottom + 128,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 2. HOLOGRAPHIC VIP CARD
+                        if (_loyalty != null && _loyalty!.everyOrders > 0) ...[
+                          WashCareVipCard(loyalty: _loyalty!),
+                          const SizedBox(height: 18),
+                        ],
+
+                        // 3. GROUPED ACCOUNT SETTINGS
+                        _groupLabel('TÀI KHOẢN'),
+                        _settingsGroup([
+                          _tile(
+                            icon: Icons.person_outline_rounded,
+                            title: 'Thông tin cá nhân',
+                            subtitle: _profile?.address.isNotEmpty == true
+                                ? _profile!.address
+                                : 'Cập nhật tên, SĐT, địa chỉ',
+                            onTap: _editProfile,
+                          ),
+                          _tile(
+                            icon: Icons.bookmark_outline_rounded,
+                            title: 'Sổ địa chỉ giao nhận',
+                            subtitle: 'Quản lý địa chỉ nhận & trả đồ',
+                            onTap: () => Navigator.push(
+                              context,
+                              washCareRoute(const SavedAddressesPage()),
+                            ),
+                          ),
+                          _tile(
+                            icon: Icons.lock_outline_rounded,
+                            title: 'Đổi mật khẩu',
+                            subtitle: 'Bảo mật tài khoản WashCare',
+                            onTap: _changePassword,
+                          ),
+                        ]),
+                        const SizedBox(height: 16),
+
+                        // 4. GROUPED PREFERENCES & SUPPORT
+                        _groupLabel('TIỆN ÍCH & HỖ TRỢ'),
+                        _settingsGroup([
+                          _tile(
+                            icon: Icons.palette_outlined,
+                            title: AppSettings.text(
+                              context,
+                              'Giao diện & Ngôn ngữ',
+                              'Theme & Language',
+                            ),
+                            subtitle: 'Chế độ sáng/tối, Tiếng Việt / English',
+                            onTap: () => ThemeLanguageBottomSheet.show(context),
+                          ),
+                          _tile(
+                            icon: Icons.call_outlined,
+                            title: 'Gọi hotline tiệm',
+                            subtitle: _shop.shopPhone.isNotEmpty
+                                ? '${_shop.shopPhone} · ${_shop.hoursLabel}'
+                                : 'Hỗ trợ khách hàng ${_shop.hoursLabel}',
+                            onTap: _callHotline,
+                          ),
+                        ]),
+                        const SizedBox(height: 18),
+
+                        // 5. SIGN OUT PILL BUTTON
+                        WashCareScaleTap(
+                          onTap: _signOut,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.logout_rounded,
+                                  color: Color(0xFFB91C1C),
+                                  size: 20,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Đăng xuất',
+                                  style: TextStyle(
+                                    color: Color(0xFFB91C1C),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

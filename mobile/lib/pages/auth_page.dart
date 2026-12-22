@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -40,9 +39,7 @@ class _AuthPageState extends State<AuthPage> {
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _submit() async {
@@ -98,9 +95,8 @@ class _AuthPageState extends State<AuthPage> {
     final email = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ForgotPasswordDialog(
-        initialEmail: _emailController.text.trim(),
-      ),
+      builder: (_) =>
+          _ForgotPasswordDialog(initialEmail: _emailController.text.trim()),
     );
 
     if (!mounted || email == null || email.isEmpty) return;
@@ -258,8 +254,7 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                         validator: (value) {
                           if (_isRegister &&
-                              (value == null ||
-                                  value.trim().isEmpty)) {
+                              (value == null || value.trim().isEmpty)) {
                             return 'Vui lòng nhập họ tên';
                           }
                           return null;
@@ -282,7 +277,8 @@ class _AuthPageState extends State<AuthPage> {
                             return 'Vui lòng nhập số điện thoại';
                           }
                           final clean = value.trim();
-                          if (!RegExp(r'^(0[1-9][0-9]{8,9})$').hasMatch(clean)) {
+                          if (!RegExp(r'^(0[1-9][0-9]{8,9})$')
+                              .hasMatch(clean)) {
                             return 'Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)';
                           }
                           return null;
@@ -302,8 +298,7 @@ class _AuthPageState extends State<AuthPage> {
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
-                        if (value == null ||
-                            !value.trim().contains('@')) {
+                        if (value == null || !value.trim().contains('@')) {
                           return 'Email chưa hợp lệ';
                         }
                         return null;
@@ -349,8 +344,7 @@ class _AuthPageState extends State<AuthPage> {
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
-                          onPressed:
-                          _isLoading ? null : _forgotPassword,
+                          onPressed: _isLoading ? null : _forgotPassword,
                           child: const Text('Quên mật khẩu?'),
                         ),
                       ),
@@ -362,27 +356,28 @@ class _AuthPageState extends State<AuthPage> {
                       child: FilledButton(
                         onPressed: _isLoading ? null : _submit,
                         style: FilledButton.styleFrom(
-                          backgroundColor: primaryBlue, foregroundColor: Colors.white,
+                          backgroundColor: primaryBlue,
+                          foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         child: _isLoading
                             ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : Text(
-                          _isRegister ? 'Đăng ký' : 'Đăng nhập',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                                _isRegister ? 'Đăng ký' : 'Đăng nhập',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ),
 
@@ -392,10 +387,10 @@ class _AuthPageState extends State<AuthPage> {
                       onPressed: _isLoading
                           ? null
                           : () {
-                        setState(() {
-                          _isRegister = !_isRegister;
-                        });
-                      },
+                              setState(() {
+                                _isRegister = !_isRegister;
+                              });
+                            },
                       child: Text(
                         _isRegister
                             ? 'Đã có tài khoản? Đăng nhập'
@@ -415,27 +410,21 @@ class _AuthPageState extends State<AuthPage> {
 
 /// Hộp thoại riêng để quản lý vòng đời TextEditingController.
 class _ForgotPasswordDialog extends StatefulWidget {
-  const _ForgotPasswordDialog({
-    required this.initialEmail,
-  });
+  const _ForgotPasswordDialog({required this.initialEmail});
 
   final String initialEmail;
 
   @override
-  State<_ForgotPasswordDialog> createState() =>
-      _ForgotPasswordDialogState();
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
 }
 
-class _ForgotPasswordDialogState
-    extends State<_ForgotPasswordDialog> {
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(
-      text: widget.initialEmail,
-    );
+    _controller = TextEditingController(text: widget.initialEmail);
   }
 
   @override
@@ -522,7 +511,8 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
   Widget build(BuildContext context) {
     final hint = (widget.demoCode != null && widget.demoCode!.isNotEmpty)
         ? 'Mã OTP (chế độ dev): ${widget.demoCode}'
-        : (widget.infoMessage ?? 'Nhập mã OTP 6 chữ số đã gửi tới ${widget.email}');
+        : (widget.infoMessage ??
+              'Nhập mã OTP 6 chữ số đã gửi tới ${widget.email}');
     return AlertDialog(
       title: const Text('Đặt lại mật khẩu'),
       content: Form(
@@ -531,10 +521,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              hint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            Text(hint, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             TextFormField(
               controller: _codeController,
@@ -581,10 +568,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Hủy'),
         ),
-        FilledButton(
-          onPressed: _confirm,
-          child: const Text('Xác nhận'),
-        ),
+        FilledButton(onPressed: _confirm, child: const Text('Xác nhận')),
       ],
     );
   }

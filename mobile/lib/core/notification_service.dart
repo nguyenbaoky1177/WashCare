@@ -8,9 +8,14 @@ class NotificationService {
   /// Số chưa đọc hiện tại; màn hình lắng nghe để cập nhật huy hiệu chuông.
   static final ValueNotifier<int> unread = ValueNotifier(0);
 
-  static Future<List<NotificationModel>> getNotifications({int limit = 50, int? before}) async {
+  static Future<List<NotificationModel>> getNotifications({
+    int limit = 50,
+    int? before,
+  }) async {
     if (!ApiClient.instance.isLoggedIn) return [];
-    final res = await ApiClient.instance.get('/notifications?limit=$limit${before != null ? '&before=$before' : ''}') as Map<String, dynamic>;
+    final res = await ApiClient.instance.get(
+      '/notifications?limit=$limit${before != null ? '&before=$before' : ''}',
+    ) as Map<String, dynamic>;
     unread.value = (res['unread'] as num?)?.toInt() ?? 0;
     return (res['items'] as List<dynamic>? ?? [])
         .whereType<Map<String, dynamic>>()
@@ -19,12 +24,16 @@ class NotificationService {
   }
 
   static Future<void> markAsRead(String id) async {
-    final res = await ApiClient.instance.post('/notifications/$id/read') as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/notifications/$id/read',
+    ) as Map<String, dynamic>;
     unread.value = (res['unread'] as num?)?.toInt() ?? unread.value;
   }
 
   static Future<void> markAllAsRead() async {
-    final res = await ApiClient.instance.post('/notifications/read-all') as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/notifications/read-all',
+    ) as Map<String, dynamic>;
     unread.value = (res['unread'] as num?)?.toInt() ?? 0;
   }
 

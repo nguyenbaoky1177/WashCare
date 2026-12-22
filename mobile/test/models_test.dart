@@ -33,8 +33,10 @@ void main() {
       expect(profile.displayName(english: true), 'Administrator');
       expect(profile.copyWith(role: 'staff').displayName(), 'Nhân viên');
       expect(profile.copyWith(role: 'customer').displayName(), 'Khách hàng');
-      expect(profile.copyWith(fullName: '  Nguyễn Văn A ').displayName(),
-          'Nguyễn Văn A');
+      expect(
+        profile.copyWith(fullName: '  Nguyễn Văn A ').displayName(),
+        'Nguyễn Văn A',
+      );
     });
   });
 

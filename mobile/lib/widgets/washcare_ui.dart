@@ -186,7 +186,9 @@ class _WashCareScaleTapState extends State<WashCareScaleTap> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+      onTapDown: widget.onTap == null
+          ? null
+          : (_) => setState(() => _pressed = true),
       onTapUp: widget.onTap == null
           ? null
           : (_) {
@@ -471,4 +473,31 @@ Route<T> washCareRoute<T>(Widget page) {
       );
     },
   );
+}
+
+/// Nền dưới thanh trạng thái cho các màn cuộn tràn viền: nội dung cuộn lên không chồng vào giờ / pin.
+/// [color] nên trùng màu phần đầu trang để lúc chưa cuộn không thấy khác biệt.
+class StatusBarScrim extends StatelessWidget {
+  const StatusBarScrim({super.key, required this.child, this.color});
+
+  final Widget child;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: child),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.paddingOf(context).top,
+          child: IgnorePointer(
+            child: ColoredBox(color: color ?? context.cardSurface),
+          ),
+        ),
+      ],
+    );
+  }
 }

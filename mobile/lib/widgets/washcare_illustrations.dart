@@ -65,13 +65,19 @@ class _WasherPainter extends CustomPainter {
 
     // 1. Soft aqua radial glow behind machine
     final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          aquaAccent.withValues(alpha: 0.36),
-          primaryBlue.withValues(alpha: 0.14),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromCircle(center: Offset(w * 0.52, h * 0.54), radius: w * 0.55));
+      ..shader =
+          RadialGradient(
+            colors: [
+              aquaAccent.withValues(alpha: 0.36),
+              primaryBlue.withValues(alpha: 0.14),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(
+              center: Offset(w * 0.52, h * 0.54),
+              radius: w * 0.55,
+            ),
+          );
     canvas.drawCircle(Offset(w * 0.52, h * 0.54), w * 0.55, glowPaint);
 
     canvas.save();
@@ -171,7 +177,8 @@ class _WasherPainter extends CustomPainter {
     for (double x = -innerR; x <= innerR; x += 2) {
       final y =
           waveY +
-          math.sin((x / innerR) * math.pi * 2 + t * 2 * math.pi) * (innerR * 0.18);
+          math.sin((x / innerR) * math.pi * 2 + t * 2 * math.pi) *
+              (innerR * 0.18);
       wavePath.lineTo(center.dx + x, y);
     }
     wavePath.lineTo(center.dx + innerR, center.dy + innerR);
@@ -250,7 +257,8 @@ class _WasherPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WasherPainter oldDelegate) => oldDelegate.t != t;
+  bool shouldRepaint(covariant _WasherPainter oldDelegate) =>
+      oldDelegate.t != t;
 }
 
 /// Holographic Apple-Wallet-style WashCare VIP Loyalty Card with animated metallic sheen

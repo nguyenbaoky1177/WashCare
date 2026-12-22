@@ -24,11 +24,16 @@ class ReviewModel {
     if (json['tags'] is List) {
       parsedTags = (json['tags'] as List).map((e) => e.toString()).toList();
     } else if (json['tags'] is String && (json['tags'] as String).isNotEmpty) {
-      parsedTags = (json['tags'] as String).split(',').map((e) => e.trim()).toList();
+      parsedTags = (json['tags'] as String)
+          .split(',')
+          .map((e) => e.trim())
+          .toList();
     }
 
     return ReviewModel(
-      id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? ''),
+      id: json['id'] is int
+          ? json['id'] as int
+          : int.tryParse(json['id']?.toString() ?? ''),
       orderId: json['order_id'] is int
           ? json['order_id'] as int
           : int.tryParse(json['order_id']?.toString() ?? '') ?? 0,
@@ -37,7 +42,8 @@ class ReviewModel {
       comment: json['comment']?.toString() ?? '',
       tags: parsedTags,
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString())?.toLocal() ?? DateTime.now()
+          ? DateTime.tryParse(json['created_at'].toString())?.toLocal() ??
+                DateTime.now()
           : DateTime.now(),
     );
   }

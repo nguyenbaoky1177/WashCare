@@ -14,22 +14,39 @@ class RealtimeService {
   static bool get connected => _conn?.state == HubConnectionState.Connected;
 
   static Future<void> start() async {
-    if (_conn != null || !ApiClient.instance.isLoggedIn || ApiClient.insecureInRelease) return;
+    if (_conn != null ||
+        !ApiClient.instance.isLoggedIn ||
+        ApiClient.insecureInRelease) {
+      return;
+    }
     final conn = HubConnectionBuilder()
-        .withUrl('${ApiClient.hostUrl}/hubs/notify',
-            options: HttpConnectionOptions(accessTokenFactory: () async => ApiClient.instance.token ?? ''))
+        .withUrl(
+          '${ApiClient.hostUrl}/hubs/notify',
+          options: HttpConnectionOptions(
+            accessTokenFactory: () async => ApiClient.instance.token ?? '',
+          ),
+        )
         .withAutomaticReconnect(retryDelays: [0, 2000, 5000, 10000, 30000])
         .build();
     conn.on('order', (_) => orderTick.value++);
     conn.on('notification', (args) {
-      final n = (args?.isNotEmpty ?? false) && args!.first is Map ? Map<String, dynamic>.from(args.first as Map) : <String, dynamic>{};
+      final n = (args?.isNotEmpty ?? false) && args!.first is Map
+          ? Map<String, dynamic>.from(args.first as Map)
+          : <String, dynamic>{};
       NotificationService.unread.value++;
       orderTick.value++;
-      AppNav.banner(n['title']?.toString() ?? 'Đơn hàng có cập nhật', n['body']?.toString() ?? '', (n['orderId'] as num?)?.toInt());
+      AppNav.banner(
+        n['title']?.toString() ?? 'Đơn hàng có cập nhật',
+        n['body']?.toString() ?? '',
+        (n['orderId'] as num?)?.toInt(),
+      );
     });
     conn.on('notifications-read', (args) {
-      final m = (args?.isNotEmpty ?? false) && args!.first is Map ? args.first as Map : const {};
-      NotificationService.unread.value = (m['unread'] as num?)?.toInt() ?? NotificationService.unread.value;
+      final m = (args?.isNotEmpty ?? false) && args!.first is Map
+          ? args.first as Map
+          : const {};
+      NotificationService.unread.value =
+          (m['unread'] as num?)?.toInt() ?? NotificationService.unread.value;
     });
     // Kết nối lại xong: tải lại để bù các sự kiện bị lỡ.
     conn.onreconnected(({connectionId}) {

@@ -46,7 +46,8 @@ class ApiClient extends ChangeNotifier {
 
   /// Bản release chỉ được nói chuyện với máy chủ HTTPS. dart:io không áp dụng chính sách
   /// "cleartext" của Android, nên phải tự chặn ở đây để mật khẩu / token không đi qua HTTP.
-  static bool get insecureInRelease => kReleaseMode && !baseUrl.startsWith('https://');
+  static bool get insecureInRelease =>
+      kReleaseMode && !baseUrl.startsWith('https://');
 
   Future<void> init() async {
     if (_initialized) return;
@@ -123,18 +124,22 @@ class ApiClient extends ChangeNotifier {
     late http.Response response;
     try {
       response = switch (method) {
-        'POST' => await http
-            .post(uri, headers: _headers(headers), body: encoded)
-            .timeout(apiRequestTimeout),
-        'PUT' => await http
-            .put(uri, headers: _headers(headers), body: encoded)
-            .timeout(apiRequestTimeout),
-        'DELETE' => await http
-            .delete(uri, headers: _headers(headers))
-            .timeout(apiRequestTimeout),
-        _ => await http
-            .get(uri, headers: _headers(headers))
-            .timeout(apiRequestTimeout),
+        'POST' =>
+          await http
+              .post(uri, headers: _headers(headers), body: encoded)
+              .timeout(apiRequestTimeout),
+        'PUT' =>
+          await http
+              .put(uri, headers: _headers(headers), body: encoded)
+              .timeout(apiRequestTimeout),
+        'DELETE' =>
+          await http
+              .delete(uri, headers: _headers(headers))
+              .timeout(apiRequestTimeout),
+        _ =>
+          await http
+              .get(uri, headers: _headers(headers))
+              .timeout(apiRequestTimeout),
       };
     } catch (e) {
       throw const ApiException(
@@ -165,7 +170,8 @@ class ApiClient extends ChangeNotifier {
       401 => 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.',
       403 => 'Bạn không có quyền thực hiện thao tác này.',
       429 => 'Bạn thao tác quá nhanh, hãy thử lại sau một phút.',
-      >= 500 => 'Máy chủ WashCare đang gặp sự cố, vui lòng thử lại sau ít phút.',
+      >= 500 =>
+        'Máy chủ WashCare đang gặp sự cố, vui lòng thử lại sau ít phút.',
       _ => 'Có lỗi xảy ra (${response.statusCode}).',
     };
     if (data is Map<String, dynamic>) {
@@ -198,9 +204,10 @@ class ApiClient extends ChangeNotifier {
   }) => request(path, method: 'PUT', body: body, headers: headers);
 
   Future<ProfileModel> login(String email, String password) async {
-    final res =
-        await post('/auth/login', body: {'email': email, 'password': password})
-            as Map<String, dynamic>;
+    final res = await post(
+      '/auth/login',
+      body: {'email': email, 'password': password},
+    ) as Map<String, dynamic>;
     await _saveSession(
       res['token'] as String,
       res['user'] as Map<String, dynamic>,
@@ -215,18 +222,16 @@ class ApiClient extends ChangeNotifier {
     required String password,
     String address = '',
   }) async {
-    final res =
-        await post(
-              '/auth/register',
-              body: {
-                'fullName': fullName,
-                'email': email,
-                'phone': phone,
-                'address': address,
-                'password': password,
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await post(
+      '/auth/register',
+      body: {
+        'fullName': fullName,
+        'email': email,
+        'phone': phone,
+        'address': address,
+        'password': password,
+      },
+    ) as Map<String, dynamic>;
     await _saveSession(
       res['token'] as String,
       res['user'] as Map<String, dynamic>,
@@ -246,16 +251,14 @@ class ApiClient extends ChangeNotifier {
     required String phone,
     String? address,
   }) async {
-    final res =
-        await put(
-              '/auth/me',
-              body: {
-                'fullName': fullName,
-                'phone': phone,
-                'address': address ?? _user?.address ?? '',
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await put(
+      '/auth/me',
+      body: {
+        'fullName': fullName,
+        'phone': phone,
+        'address': address ?? _user?.address ?? '',
+      },
+    ) as Map<String, dynamic>;
     final user = ProfileModel.fromJson(res);
     await updateLocalUser(user);
     return user;
@@ -265,15 +268,10 @@ class ApiClient extends ChangeNotifier {
     required String currentPassword,
     required String newPassword,
   }) async {
-    final res =
-        await post(
-              '/auth/change-password',
-              body: {
-                'currentPassword': currentPassword,
-                'newPassword': newPassword,
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await post(
+      '/auth/change-password',
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    ) as Map<String, dynamic>;
     await _saveSession(
       res['token'] as String,
       res['user'] as Map<String, dynamic>,
@@ -281,9 +279,10 @@ class ApiClient extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> forgotPassword(String email) async {
-    final res =
-        await post('/auth/forgot-password', body: {'email': email})
-            as Map<String, dynamic>;
+    final res = await post(
+      '/auth/forgot-password',
+      body: {'email': email},
+    ) as Map<String, dynamic>;
     return res;
   }
 
@@ -297,5 +296,4 @@ class ApiClient extends ChangeNotifier {
       body: {'email': email, 'code': code, 'newPassword': newPassword},
     );
   }
-
 }

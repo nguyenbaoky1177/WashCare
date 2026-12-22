@@ -42,7 +42,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> _refresh() async {
     try {
-      final items = await NotificationService.getNotifications(limit: _pageSize);
+      final items = await NotificationService.getNotifications(
+        limit: _pageSize,
+      );
       if (!mounted) return;
       setState(() {
         _items
@@ -83,7 +85,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   void _snack(String text) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
   }
 
   void _setRead(String id) {
@@ -116,15 +120,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   static String _group(DateTime d) {
     final now = DateTime.now();
-    final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
-    return days <= 0 ? 'Hôm nay' : days == 1 ? 'Hôm qua' : 'Trước đó';
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(d.year, d.month, d.day)).inDays;
+    return days <= 0
+        ? 'Hôm nay'
+        : days == 1
+        ? 'Hôm qua'
+        : 'Trước đó';
   }
 
   static String _time(DateTime d) {
     final diff = DateTime.now().difference(d);
     if (diff.inMinutes < 1) return 'Vừa xong';
     if (diff.inMinutes < 60) return '${diff.inMinutes} phút';
-    if (diff.inHours < 24) return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    if (diff.inHours < 24) {
+      return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   }
 
@@ -142,8 +156,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ? const SizedBox.shrink()
                 : TextButton(
                     onPressed: _markAll,
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF7DD3FC)),
-                    child: const Text('Đọc tất cả', style: TextStyle(fontWeight: FontWeight.w700)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF7DD3FC),
+                    ),
+                    child: const Text(
+                      'Đọc tất cả',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
           ),
         ],
@@ -164,10 +183,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
                 segments: [
                   const ButtonSegment(value: false, label: Text('Tất cả')),
-                  ButtonSegment(value: true, label: Text(unread > 0 ? 'Chưa đọc ($unread)' : 'Chưa đọc')),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(unread > 0 ? 'Chưa đọc ($unread)' : 'Chưa đọc'),
+                  ),
                 ],
                 selected: {_unreadOnly},
-                onSelectionChanged: (s) => setState(() => _unreadOnly = s.first),
+                onSelectionChanged: (s) =>
+                    setState(() => _unreadOnly = s.first),
               ),
             ),
           ),
@@ -179,31 +202,45 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _body(List<NotificationModel> list) {
     if (_loading) {
-      return const Padding(padding: EdgeInsets.all(16), child: WashCareSkeletonList(count: 6, cardHeight: 76));
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: WashCareSkeletonList(count: 6, cardHeight: 76),
+      );
     }
     if (_error != null && _items.isEmpty) {
-      return _scrollable(WashCareStateView(
-        icon: Icons.wifi_off_rounded,
-        title: 'Chưa tải được thông báo',
-        message: _error!,
-        actionLabel: 'Thử lại',
-        onAction: () {
-          setState(() => _loading = true);
-          _refresh();
-        },
-        isError: true,
-      ));
+      return _scrollable(
+        WashCareStateView(
+          icon: Icons.wifi_off_rounded,
+          title: 'Chưa tải được thông báo',
+          message: _error!,
+          actionLabel: 'Thử lại',
+          onAction: () {
+            setState(() => _loading = true);
+            _refresh();
+          },
+          isError: true,
+        ),
+      );
     }
     if (list.isEmpty) {
-      return _scrollable(WashCareStateView(
-        icon: Icons.notifications_off_outlined,
-        title: _unreadOnly ? 'Bạn đã đọc hết thông báo' : 'Chưa có thông báo nào',
-        message: 'Báo giá, tiến độ giặt và giao nhận của đơn sẽ hiện ở đây.',
-      ));
+      return _scrollable(
+        WashCareStateView(
+          icon: Icons.notifications_off_outlined,
+          title: _unreadOnly
+              ? 'Bạn đã đọc hết thông báo'
+              : 'Chưa có thông báo nào',
+          message: 'Báo giá, tiến độ giặt và giao nhận của đơn sẽ hiện ở đây.',
+        ),
+      );
     }
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
       itemCount: list.length + (_hasMore && !_unreadOnly ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == list.length) {
@@ -212,12 +249,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Center(
               child: _loadingMore
                   ? const CircularProgressIndicator()
-                  : OutlinedButton(onPressed: _loadMore, child: const Text('Xem thông báo cũ hơn')),
+                  : OutlinedButton(
+                      onPressed: _loadMore,
+                      child: const Text('Xem thông báo cũ hơn'),
+                    ),
             ),
           );
         }
         final item = list[i];
-        final header = i == 0 || _group(list[i - 1].createdAt) != _group(item.createdAt);
+        final header =
+            i == 0 || _group(list[i - 1].createdAt) != _group(item.createdAt);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -226,10 +267,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
                 child: Text(
                   _group(item.createdAt).toUpperCase(),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: context.mutedColor),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: context.mutedColor,
+                  ),
                 ),
               ),
-            _NotificationTile(item: item, time: _time(item.createdAt), onTap: () => _open(item)),
+            _NotificationTile(
+              item: item,
+              time: _time(item.createdAt),
+              onTap: () => _open(item),
+            ),
           ],
         );
       },
@@ -237,15 +287,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Widget _scrollable(Widget child) => LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(height: c.maxHeight, child: Center(child: child)),
-        ),
-      );
+    builder: (context, c) => SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: SizedBox(
+        height: c.maxHeight,
+        child: Center(child: child),
+      ),
+    ),
+  );
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, required this.time, required this.onTap});
+  const _NotificationTile({
+    required this.item,
+    required this.time,
+    required this.onTap,
+  });
 
   final NotificationModel item;
   final String time;
@@ -254,14 +311,20 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = !item.isRead;
-    final color = item.needsAction ? const Color(0xFFB45309) : (unread ? primaryBlue : context.mutedColor);
+    final color = item.needsAction
+        ? const Color(0xFFB45309)
+        : (unread ? primaryBlue : context.mutedColor);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: unread ? context.accentSurface : context.cardSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(WashCareTokens.rLg),
-          side: BorderSide(color: unread ? primaryBlue.withValues(alpha: 0.25) : context.cardOutline),
+          side: BorderSide(
+            color: unread
+                ? primaryBlue.withValues(alpha: 0.25)
+                : context.cardOutline,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -274,7 +337,10 @@ class _NotificationTile extends StatelessWidget {
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Icon(item.iconData, size: 20, color: color),
                 ),
                 const SizedBox(width: 12),
@@ -289,21 +355,43 @@ class _NotificationTile extends StatelessWidget {
                             child: Text(
                               item.title,
                               style: TextStyle(
-                                fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                                fontWeight: unread
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
                                 fontSize: 14,
                                 color: context.headingColor,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(time, style: TextStyle(fontSize: 11.5, color: context.mutedColor)),
+                          Text(
+                            time,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.mutedColor,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 3),
-                      Text(item.message, style: TextStyle(fontSize: 13, height: 1.35, color: context.detailColor)),
+                      Text(
+                        item.message,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: context.detailColor,
+                        ),
+                      ),
                       if (item.needsAction && unread) ...[
                         const SizedBox(height: 6),
-                        Text('Cần bạn xử lý', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+                        Text(
+                          'Cần bạn xử lý',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -311,7 +399,14 @@ class _NotificationTile extends StatelessWidget {
                 if (unread)
                   Padding(
                     padding: const EdgeInsets.only(left: 8, top: 4),
-                    child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: primaryBlue, shape: BoxShape.circle)),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: primaryBlue,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
               ],
             ),

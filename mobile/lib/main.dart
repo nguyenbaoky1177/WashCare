@@ -13,10 +13,7 @@ import 'pages/main_navigation_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Future.wait([
-    ApiClient.instance.init(),
-    AppSettings.instance.load(),
-  ]);
+  await Future.wait([ApiClient.instance.init(), AppSettings.instance.load()]);
   await PushService.init();
 
   runApp(const WashCareApp());
@@ -118,7 +115,10 @@ class WashCareApp extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: dark ? colors.surfaceContainer : Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

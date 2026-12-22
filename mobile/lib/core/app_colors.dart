@@ -41,7 +41,8 @@ extension WashCareColors on BuildContext {
   bool get isDarkTheme => _scheme.brightness == Brightness.dark;
 
   Color get pageSurface => isDarkTheme ? _scheme.surface : backgroundColor;
-  Color get cardSurface => isDarkTheme ? _scheme.surfaceContainer : Colors.white;
+  Color get cardSurface =>
+      isDarkTheme ? _scheme.surfaceContainer : Colors.white;
   Color get insetSurface =>
       isDarkTheme ? _scheme.surfaceContainerHigh : const Color(0xFFF4F7FC);
   Color get cardOutline =>
@@ -52,6 +53,5 @@ extension WashCareColors on BuildContext {
   Color get mutedColor =>
       isDarkTheme ? _scheme.onSurfaceVariant : AppColors.muted;
   Color get accentColor => isDarkTheme ? _scheme.primary : primaryBlue;
-  Color get accentSurface =>
-      isDarkTheme ? _scheme.primaryContainer : paleBlue;
+  Color get accentSurface => isDarkTheme ? _scheme.primaryContainer : paleBlue;
 }

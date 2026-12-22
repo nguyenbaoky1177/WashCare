@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/washcare_ui.dart';
 import '../core/push_service.dart';
 import '../core/realtime_service.dart';
 import '../core/api_client.dart';
@@ -483,152 +484,154 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
             ],
           ),
         ),
-        body: RefreshIndicator(
-          edgeOffset: topPad + 20,
-          onRefresh: _reloadOrder,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              // 1. TÓM TẮT ĐƠN: trạng thái, số tiền và việc sắp diễn ra (thông tin khách cần nhất).
-              Container(
-                color: context.cardSurface,
-                padding: EdgeInsets.fromLTRB(4, topPad + 4, 8, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Quay lại',
-                          icon: Icon(
-                            Icons.arrow_back_rounded,
-                            color: context.headingColor,
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                        Expanded(
-                          child: Text(
-                            'Đơn ${_order.displayCode}',
-                            style: TextStyle(
-                              color: context.headingColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Tải lại',
-                          icon: Icon(
-                            Icons.refresh_rounded,
-                            color: context.headingColor,
-                          ),
-                          onPressed: _reloadOrder,
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        body: StatusBarScrim(
+          child: RefreshIndicator(
+            edgeOffset: topPad + 20,
+            onRefresh: _reloadOrder,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                // 1. TÓM TẮT ĐƠN: trạng thái, số tiền và việc sắp diễn ra (thông tin khách cần nhất).
+                Container(
+                  color: context.cardSurface,
+                  padding: EdgeInsets.fromLTRB(4, topPad + 4, 8, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          OrderStatusBadge(order: _order),
-                          const SizedBox(height: 10),
-                          Text(
-                            _order.formattedTotalPrice,
-                            style: TextStyle(
+                          IconButton(
+                            tooltip: 'Quay lại',
+                            icon: Icon(
+                              Icons.arrow_back_rounded,
                               color: context.headingColor,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.6,
+                            ),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Đơn ${_order.displayCode}',
+                              style: TextStyle(
+                                color: context.headingColor,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                          Text(
-                            // Trước khi tiệm cân/đếm và khách đồng ý báo giá, số tiền chỉ là tạm tính.
-                            '${_order.isPending || _order.status == 'received' ? 'Tạm tính · ' : ''}$methodLabel · $payLabel',
-                            style: TextStyle(
-                              color: context.mutedColor,
-                              fontSize: 13,
+                          IconButton(
+                            tooltip: 'Tải lại',
+                            icon: Icon(
+                              Icons.refresh_rounded,
+                              color: context.headingColor,
                             ),
+                            onPressed: _reloadOrder,
                           ),
-                          if (_nextHint case final hint?) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: primaryBlue.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.schedule_rounded,
-                                    size: 18,
-                                    color: primaryBlue,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      hint,
-                                      style: TextStyle(
-                                        color: context.headingColor,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OrderStatusBadge(order: _order),
+                            const SizedBox(height: 10),
+                            Text(
+                              _order.formattedTotalPrice,
+                              style: TextStyle(
+                                color: context.headingColor,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
+                              ),
+                            ),
+                            Text(
+                              // Trước khi tiệm cân/đếm và khách đồng ý báo giá, số tiền chỉ là tạm tính.
+                              '${_order.isPending || _order.status == 'received' ? 'Tạm tính · ' : ''}$methodLabel · $payLabel',
+                              style: TextStyle(
+                                color: context.mutedColor,
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (_nextHint case final hint?) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: primaryBlue.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 18,
+                                      color: primaryBlue,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        hint,
+                                        style: TextStyle(
+                                          color: context.headingColor,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPad + 28),
-                child: Column(
-                  children: [
-                    // 2. QUOTE APPROVAL HERO CARD
-                    if (_order.isQuoted) _buildQuoteCard(),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPad + 28),
+                  child: Column(
+                    children: [
+                      // 2. QUOTE APPROVAL HERO CARD
+                      if (_order.isQuoted) _buildQuoteCard(),
 
-                    // 3. 7-STEP VERTICAL VISUAL TIMELINE
-                    if (_currentStep >= 0) _buildTimelineCard(),
+                      // 3. 7-STEP VERTICAL VISUAL TIMELINE
+                      if (_currentStep >= 0) _buildTimelineCard(),
 
-                    // 4. PRIVATE SCALE & DELIVERY PHOTOS
-                    if ((_order.scalePhotoUrl?.isNotEmpty ?? false) ||
-                        (_order.deliveryPhotoUrl?.isNotEmpty ?? false))
-                      _buildPhotosCard(),
+                      // 4. PRIVATE SCALE & DELIVERY PHOTOS
+                      if ((_order.scalePhotoUrl?.isNotEmpty ?? false) ||
+                          (_order.deliveryPhotoUrl?.isNotEmpty ?? false))
+                        _buildPhotosCard(),
 
-                    // 5. SERVICES RECEIPT CARD
-                    _buildItemsCard(),
+                      // 5. SERVICES RECEIPT CARD
+                      _buildItemsCard(),
 
-                    // 6. VIETQR & REPORT TRANSFER
-                    if (const [
-                          'washing',
-                          'done',
-                          'delivering',
-                        ].contains(_order.status) &&
-                        _order.momoPaymentStatus == 'unpaid' &&
-                        _shop.bankAccountNo.isNotEmpty)
-                      _buildTransferCard(),
+                      // 6. VIETQR & REPORT TRANSFER
+                      if (const [
+                            'washing',
+                            'done',
+                            'delivering',
+                          ].contains(_order.status) &&
+                          _order.momoPaymentStatus == 'unpaid' &&
+                          _shop.bankAccountNo.isNotEmpty)
+                        _buildTransferCard(),
 
-                    // 7. DELIVERY INFO CARD
-                    _buildDeliveryCard(),
+                      // 7. DELIVERY INFO CARD
+                      _buildDeliveryCard(),
 
-                    // 8. COMPLAINT & POLICY CARD
-                    if (_order.isCompleted || _order.isCancelled)
-                      _buildComplaintCard(),
-                  ],
+                      // 8. COMPLAINT & POLICY CARD
+                      if (_order.isCompleted || _order.isCancelled)
+                        _buildComplaintCard(),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

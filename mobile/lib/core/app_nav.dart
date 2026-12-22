@@ -26,10 +26,20 @@ class AppNav {
     }
     try {
       final order = await OrderService.getOrderDetail(orderId);
-      if (order != null) nav.push(washCareRoute(CustomerOrderDetailPage(order: order)));
+      if (order != null) {
+        nav.push(washCareRoute(CustomerOrderDetailPage(order: order)));
+      }
     } on ApiException catch (e) {
       // 404: đơn không thuộc tài khoản đang đăng nhập (VD đã đổi tài khoản).
-      messengerKey.currentState?.showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'Đơn hàng không thuộc tài khoản này.' : e.message)));
+      messengerKey.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.statusCode == 404
+                ? 'Đơn hàng không thuộc tài khoản này.'
+                : e.message,
+          ),
+        ),
+      );
     }
   }
 
@@ -43,20 +53,28 @@ class AppNav {
   static void banner(String title, String body, int? orderId) {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        // Thanh điều hướng nổi của app không thuộc Scaffold nên SnackBar không tự né: chừa chỗ phía dưới.
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 96),
-        duration: const Duration(seconds: 4),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ],
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          // Thanh điều hướng nổi của app không thuộc Scaffold nên SnackBar không tự né: chừa chỗ phía dưới.
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+          duration: const Duration(seconds: 4),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (body.isNotEmpty)
+                Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+          ),
+          action: orderId == null
+              ? null
+              : SnackBarAction(
+                  label: 'Xem',
+                  onPressed: () => openOrder(orderId),
+                ),
         ),
-        action: orderId == null ? null : SnackBarAction(label: 'Xem', onPressed: () => openOrder(orderId)),
-      ));
+      );
   }
 }

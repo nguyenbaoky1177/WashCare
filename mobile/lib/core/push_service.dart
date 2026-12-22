@@ -27,7 +27,11 @@ class PushService {
   static const _senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
   static const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
 
-  static bool get configured => _apiKey.isNotEmpty && _appId.isNotEmpty && _senderId.isNotEmpty && _projectId.isNotEmpty;
+  static bool get configured =>
+      _apiKey.isNotEmpty &&
+      _appId.isNotEmpty &&
+      _senderId.isNotEmpty &&
+      _projectId.isNotEmpty;
   static bool _ready = false;
 
   /// Người dùng đã từ chối quyền thông báo (hiện gợi ý bật lại trong phần Tài khoản).
@@ -36,13 +40,16 @@ class PushService {
   static const _system = MethodChannel('washcare/system');
 
   /// Mở trang cài đặt thông báo của app (Android không hỏi lại quyền sau khi người dùng đã từ chối).
-  static Future<void> openSettings() => _system.invokeMethod('openNotificationSettings');
+  static Future<void> openSettings() =>
+      _system.invokeMethod('openNotificationSettings');
 
   /// Khách đã xem trạng thái mới nhất của đơn: gỡ thông báo cũ của đơn đó khỏi thanh thông báo.
   static Future<void> clearOrder(int orderId) async {
     if (!_ready) return;
     try {
-      await _system.invokeMethod('clearOrderNotification', {'orderId': orderId});
+      await _system.invokeMethod('clearOrderNotification', {
+        'orderId': orderId,
+      });
     } on PlatformException catch (_) {}
   }
 
@@ -55,14 +62,20 @@ class PushService {
 
   // Android trả notDetermined khi quyền đã bị từ chối hẳn (không hỏi lại được) nên không so sánh với denied.
   static bool _allowed(AuthorizationStatus s) =>
-      s == AuthorizationStatus.authorized || s == AuthorizationStatus.provisional;
+      s == AuthorizationStatus.authorized ||
+      s == AuthorizationStatus.provisional;
 
   static Future<void> init() async {
     ApiClient.instance.beforeSignOut = onLogout;
     if (!configured) return;
     try {
       await Firebase.initializeApp(
-        options: const FirebaseOptions(apiKey: _apiKey, appId: _appId, messagingSenderId: _senderId, projectId: _projectId),
+        options: const FirebaseOptions(
+          apiKey: _apiKey,
+          appId: _appId,
+          messagingSenderId: _senderId,
+          projectId: _projectId,
+        ),
       );
       FirebaseMessaging.onBackgroundMessage(_onBackgroundMessage);
       // Nhấn thông báo khi app chạy nền.
@@ -75,7 +88,11 @@ class PushService {
         NotificationService.refreshUnread();
         RealtimeService.orderTick.value++;
         if (!RealtimeService.connected) {
-          AppNav.banner(m.notification?.title ?? 'Đơn hàng có cập nhật', m.notification?.body ?? '', int.tryParse(m.data['orderId'] ?? ''));
+          AppNav.banner(
+            m.notification?.title ?? 'Đơn hàng có cập nhật',
+            m.notification?.body ?? '',
+            int.tryParse(m.data['orderId'] ?? ''),
+          );
         }
       });
       FirebaseMessaging.instance.onTokenRefresh.listen(_register);
@@ -111,7 +128,10 @@ class PushService {
 
   static Future<void> _register(String token) async {
     if (!ApiClient.instance.isLoggedIn) return;
-    await ApiClient.instance.post('/devices', body: {'token': token, 'platform': defaultTargetPlatform.name});
+    await ApiClient.instance.post(
+      '/devices',
+      body: {'token': token, 'platform': defaultTargetPlatform.name},
+    );
   }
 
   /// Đăng xuất / đổi tài khoản: gỡ token khỏi tài khoản cũ và hủy token trên máy,
@@ -121,7 +141,9 @@ class PushService {
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && ApiClient.instance.token != null) {
-        await ApiClient.instance.post('/devices/remove', body: {'token': token}).timeout(const Duration(seconds: 5));
+        await ApiClient.instance
+            .post('/devices/remove', body: {'token': token})
+            .timeout(const Duration(seconds: 5));
       }
     } catch (_) {}
     try {

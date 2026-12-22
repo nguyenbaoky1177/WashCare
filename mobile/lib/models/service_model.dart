@@ -70,7 +70,9 @@ class ServiceModel {
     if (text.contains('giày') || text.contains('sneaker')) {
       return Icons.directions_walk;
     }
-    if (text.contains('hấp') || text.contains('vest') || text.contains('suit')) {
+    if (text.contains('hấp') ||
+        text.contains('vest') ||
+        text.contains('suit')) {
       return Icons.dry_cleaning;
     }
     if (text.contains('chăn') || text.contains('mền') || text.contains('rèm')) {

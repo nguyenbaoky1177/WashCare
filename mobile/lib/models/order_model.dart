@@ -112,14 +112,17 @@ class OrderModel {
       (json['paidAt'] ?? json['cod_collected_at'])?.toString() ?? '',
     )?.toLocal();
     final total =
-        double.tryParse((json['total'] ?? json['total_price'])?.toString() ?? '') ??
+        double.tryParse(
+          (json['total'] ?? json['total_price'])?.toString() ?? '',
+        ) ??
         0.0;
 
     return OrderModel(
       id: id,
       code: json['code']?.toString() ?? 'GU${id.toString().padLeft(5, '0')}',
       userId: (json['customerId'] ?? json['user_id'] ?? '').toString(),
-      customerName: (json['contactName'] ?? json['customer_name'] ?? '').toString(),
+      customerName: (json['contactName'] ?? json['customer_name'] ?? '')
+          .toString(),
       phone: json['phone']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       note: json['note']?.toString(),

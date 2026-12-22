@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 
 class NotificationModel {
@@ -9,6 +10,7 @@ class NotificationModel {
   final int? orderId;
   final DateTime createdAt;
   final bool isRead;
+
   /// Action: cần khách làm gì đó (VD xác nhận giá); Important; Info.
   final String priority;
 
@@ -24,13 +26,20 @@ class NotificationModel {
   });
 
   /// Thông báo từ API /notifications.
-  factory NotificationModel.fromApi(Map<String, dynamic> json) => NotificationModel(
+  factory NotificationModel.fromApi(Map<String, dynamic> json) =>
+      NotificationModel(
         id: json['id']?.toString() ?? '',
         title: json['title']?.toString() ?? '',
         message: json['body']?.toString() ?? '',
-        type: (json['type']?.toString() ?? '').startsWith('order') || json['type'] == 'reminder' ? 'order_update' : 'system',
+        type:
+            (json['type']?.toString() ?? '').startsWith('order') ||
+                json['type'] == 'reminder'
+            ? 'order_update'
+            : 'system',
         orderId: (json['orderId'] as num?)?.toInt(),
-        createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+        createdAt:
+            DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+            DateTime.now(),
         isRead: json['read'] == true,
         priority: json['priority']?.toString() ?? 'Info',
       );
@@ -47,7 +56,8 @@ class NotificationModel {
           ? json['order_id'] as int
           : int.tryParse(json['order_id']?.toString() ?? ''),
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString())?.toLocal() ?? DateTime.now()
+          ? DateTime.tryParse(json['created_at'].toString())?.toLocal() ??
+                DateTime.now()
           : DateTime.now(),
       isRead: json['is_read'] == true,
     );

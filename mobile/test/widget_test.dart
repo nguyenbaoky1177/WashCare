@@ -7,47 +7,46 @@ import 'package:washcare/widgets/order/order_checkout_bar.dart';
 void main() {
   for (final brightness in Brightness.values) {
     for (final language in ['vi', 'en']) {
-      testWidgets('Thanh đặt đơn vừa màn 320px, chữ 180% in ${brightness.name}/$language',
-          (tester) async {
-        await tester.binding.setSurfaceSize(const Size(320, 640));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.pumpWidget(
-          MaterialApp(
-            locale: Locale(language),
-            supportedLocales: const [Locale('vi'), Locale('en')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: ThemeData(brightness: brightness),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(1.8),
+      testWidgets(
+        'Thanh đặt đơn vừa màn 320px, chữ 180% in ${brightness.name}/$language',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(320, 640));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: Locale(language),
+              supportedLocales: const [Locale('vi'), Locale('en')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              theme: ThemeData(brightness: brightness),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.8)),
+                child: child!,
               ),
-              child: child!,
-            ),
-            home: Scaffold(
-              bottomNavigationBar: OrderCheckoutBar(
-                serviceCount: 3,
-                total: '≈ 1.000.000đ',
-                estimated: true,
-                actionLabel: 'Đặt đơn',
-                submitting: false,
-                onAction: () {},
+              home: Scaffold(
+                bottomNavigationBar: OrderCheckoutBar(
+                  serviceCount: 3,
+                  total: '≈ 1.000.000đ',
+                  estimated: true,
+                  actionLabel: 'Đặt đơn',
+                  submitting: false,
+                  onAction: () {},
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Đặt đơn'),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-      });
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Đặt đơn'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('Readable WashCare card colors in ${brightness.name} mode',
-        (tester) async {
+    testWidgets('Readable WashCare card colors in ${brightness.name} mode', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(
@@ -56,25 +55,29 @@ void main() {
               brightness: brightness,
             ),
           ),
-          home: Builder(builder: (context) {
-            expect(context.isDarkTheme, brightness == Brightness.dark);
-            for (final foreground in [
-              context.headingColor,
-              context.mutedColor,
-              context.accentColor,
-            ]) {
-              final text = foreground.a == 1.0
-                  ? foreground
-                  : Color.alphaBlend(foreground, context.cardSurface);
-              final luminances = [
-                text.computeLuminance(),
-                context.cardSurface.computeLuminance(),
-              ]..sort();
-              expect((luminances.last + 0.05) / (luminances.first + 0.05),
-                  greaterThanOrEqualTo(4.5));
-            }
-            return const SizedBox.shrink();
-          }),
+          home: Builder(
+            builder: (context) {
+              expect(context.isDarkTheme, brightness == Brightness.dark);
+              for (final foreground in [
+                context.headingColor,
+                context.mutedColor,
+                context.accentColor,
+              ]) {
+                final text = foreground.a == 1.0
+                    ? foreground
+                    : Color.alphaBlend(foreground, context.cardSurface);
+                final luminances = [
+                  text.computeLuminance(),
+                  context.cardSurface.computeLuminance(),
+                ]..sort();
+                expect(
+                  (luminances.last + 0.05) / (luminances.first + 0.05),
+                  greaterThanOrEqualTo(4.5),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+          ),
         ),
       );
     });
