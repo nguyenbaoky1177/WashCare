@@ -414,6 +414,11 @@ namespace GiatUi.Api.Data.Migrations
 
                     b.HasIndex("AssignedStaffId");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .IsDescending();
+
+                    b.HasIndex("CustomerId", "CreatedAt");
+
                     b.HasIndex("CustomerId", "IdempotencyKey")
                         .IsUnique()
                         .HasFilter("[IdempotencyKey] IS NOT NULL");

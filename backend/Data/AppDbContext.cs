@@ -28,6 +28,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Order>().HasIndex(o => new { o.Status, o.CreatedAt });
         b.Entity<Order>().HasIndex(o => new { o.PaymentStatus, o.PaidAt });
         b.Entity<Order>().HasIndex(o => o.AssignedStaffId);
+        // Danh sách đơn mới nhất (trang 1 của nhân viên / khách): đọc theo index, không phải sắp xếp cả bảng.
+        b.Entity<Order>().HasIndex(o => new { o.CreatedAt, o.Id }).IsDescending();
+        b.Entity<Order>().HasIndex(o => new { o.CustomerId, o.CreatedAt });
         b.Entity<Order>().HasIndex(o => new { o.CustomerId, o.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
         b.Entity<OrderItem>().HasOne(i => i.Service).WithMany().HasForeignKey(i => i.ServiceId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<ShopSettings>().Property(s => s.Id).ValueGeneratedNever();
