@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 import '../core/review_service.dart';
 import '../models/order_model.dart';
@@ -103,39 +104,32 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
       createdAt: DateTime.now(),
     );
 
-    final success = await ReviewService.saveReview(review);
+    final error = await ReviewService.saveReview(review);
 
     if (mounted) {
       setState(() => _isSubmitting = false);
-      if (!success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Chưa gửi được đánh giá. Vui lòng kiểm tra kết nối và thử lại.',
-            ),
-          ),
-        );
+      if (error != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
         return;
       }
-      if (success) {
-        Navigator.pop(context, review);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: const [
-                Icon(Icons.check_circle_rounded, color: Colors.white),
-                SizedBox(width: 8),
-                Text('Cảm ơn bạn đã đánh giá dịch vụ WashCare!'),
-              ],
-            ),
-            backgroundColor: AppColors.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+      Navigator.pop(context, review);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: const [
+              Icon(Icons.check_circle_rounded, color: Colors.white),
+              SizedBox(width: 8),
+              Text('Cảm ơn bạn đã đánh giá dịch vụ WashCare!'),
+            ],
           ),
-        );
-      }
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
     }
   }
 
@@ -192,7 +186,10 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
                       const SizedBox(height: 2),
                       Text(
                         'Đơn hàng #${widget.order.id}',
-                        style: TextStyle(fontSize: 13, color: context.mutedColor),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.mutedColor,
+                        ),
                       ),
                     ],
                   ),
@@ -222,7 +219,9 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
                           duration: const Duration(milliseconds: 200),
                           scale: isSelected ? 1.1 : 0.9,
                           child: Icon(
-                            isSelected ? Icons.star_rounded : Icons.star_outline_rounded,
+                            isSelected
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
                             color: isSelected ? _ratingColor : Colors.grey[300],
                           ),
                         ),
@@ -270,14 +269,20 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
                   checkmarkColor: context.accentColor,
                   labelStyle: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                    color: isSelected ? context.accentColor : context.detailColor,
+                    fontWeight: isSelected
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? context.accentColor
+                        : context.detailColor,
                   ),
                   backgroundColor: context.insetSurface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                     side: BorderSide(
-                      color: isSelected ? context.accentColor : context.cardOutline,
+                      color: isSelected
+                          ? context.accentColor
+                          : context.cardOutline,
                     ),
                   ),
                   onSelected: (selected) {

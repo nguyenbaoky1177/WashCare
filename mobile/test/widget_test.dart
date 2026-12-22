@@ -7,7 +7,7 @@ import 'package:washcare/widgets/order/order_checkout_bar.dart';
 void main() {
   for (final brightness in Brightness.values) {
     for (final language in ['vi', 'en']) {
-      testWidgets('Checkout fits narrow screens in ${brightness.name}/$language',
+      testWidgets('Thanh đặt đơn vừa màn 320px, chữ 180% in ${brightness.name}/$language',
           (tester) async {
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -25,16 +25,19 @@ void main() {
             ),
             home: Scaffold(
               bottomNavigationBar: OrderCheckoutBar(
-                total: '1.000.000 đ',
+                serviceCount: 3,
+                total: '≈ 1.000.000đ',
+                estimated: true,
+                actionLabel: 'Đặt đơn',
                 submitting: false,
-                onSubmit: () {},
+                onAction: () {},
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
         expect(
-          find.text(language == 'vi' ? 'Xác nhận đặt đơn' : 'Confirm order'),
+          find.text('Đặt đơn'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

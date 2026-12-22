@@ -12,7 +12,7 @@ export async function api(path, { method = 'GET', body, headers: extra } = {}) {
       body: form ? body : body && JSON.stringify(body),
     })
   } catch {
-    throw new Error('Không kết nối được máy chủ.')
+    throw new Error('Không kết nối được WashCare. Hãy kiểm tra mạng rồi thử lại.')
   }
   const data = await res.json().catch(() => null)
   if (res.ok) return data
@@ -21,7 +21,7 @@ export async function api(path, { method = 'GET', body, headers: extra } = {}) {
     401: 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.',
     403: 'Bạn không có quyền thực hiện thao tác này.',
     429: 'Bạn thao tác quá nhanh, hãy thử lại sau một phút.',
-  }[res.status]
+  }[res.status] ?? (res.status >= 500 ? 'Máy chủ WashCare đang gặp sự cố, vui lòng thử lại sau ít phút.' : null)
   throw new Error(data?.message ?? (data?.errors && Object.values(data.errors).flat()[0]) ?? fallback ?? `Lỗi ${res.status}`)
 }
 

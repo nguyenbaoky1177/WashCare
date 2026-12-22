@@ -22,16 +22,16 @@ class ReviewService {
     }
   }
 
-  static Future<bool> saveReview(ReviewModel review) async {
+  /// Trả về null nếu lưu được, ngược lại là câu lỗi để hiện cho khách.
+  static Future<String?> saveReview(ReviewModel review) async {
     try {
       await ApiClient.instance.post(
         '/orders/${review.orderId}/review',
         body: {'rating': review.rating, 'note': review.comment},
       );
-      return true;
-    } catch (error) {
-      debugPrint('Review save failed: $error');
-      return false;
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
     }
   }
 

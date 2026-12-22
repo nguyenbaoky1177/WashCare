@@ -13,6 +13,7 @@ import '../core/profile_cache.dart';
 import '../core/service_cache.dart';
 import '../core/settings_service.dart';
 import '../models/models.dart';
+import '../widgets/order/order_checkout_bar.dart';
 import '../widgets/shop_time_picker.dart';
 import '../widgets/washcare_ui.dart';
 import 'saved_addresses_page.dart';
@@ -429,72 +430,14 @@ class _OrderPageState extends State<OrderPage> {
         appBar: AppBar(title: const Text('Đặt đơn giặt ủi')),
         bottomNavigationBar: _loading || _loadError != null
             ? null
-            : Container(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  12,
-                  16,
-                  MediaQuery.paddingOf(context).bottom + 12,
-                ),
-                decoration: BoxDecoration(
-                  color: context.cardSurface,
-                  border: Border(top: BorderSide(color: context.cardOutline)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_pickedServices.length} dịch vụ${_hasKg ? ' · Tạm tính' : ''}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.mutedColor,
-                            ),
-                          ),
-                          AnimatedSwitcher(
-                            duration: WashCareTokens.fast,
-                            child: Text(
-                              '${_hasKg && _finalTotal > 0 ? '≈ ' : ''}${_money(_finalTotal)}',
-                              key: ValueKey(_finalTotal),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: primaryBlue,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: amberAccent,
-                        foregroundColor: amberInk,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 14,
-                        ),
-                      ),
-                      onPressed: _submitting ? null : _next,
-                      child: _submitting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              _step < 2 ? 'Tiếp tục' : 'Đặt đơn',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
+            : OrderCheckoutBar(
+                serviceCount: _pickedServices.length,
+                total:
+                    '${_hasKg && _finalTotal > 0 ? '≈ ' : ''}${_money(_finalTotal)}',
+                estimated: _hasKg,
+                actionLabel: _step < 2 ? 'Tiếp tục' : 'Đặt đơn',
+                submitting: _submitting,
+                onAction: _next,
               ),
         body: _loading
             ? const Padding(

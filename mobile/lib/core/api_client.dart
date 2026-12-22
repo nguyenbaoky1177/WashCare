@@ -139,7 +139,7 @@ class ApiClient extends ChangeNotifier {
     } catch (e) {
       throw const ApiException(
         0,
-        'Không thể kết nối máy chủ WashCare. Hãy kiểm tra backend đang chạy.',
+        'Không kết nối được WashCare. Hãy kiểm tra mạng rồi thử lại.',
       );
     }
 
@@ -160,7 +160,14 @@ class ApiClient extends ChangeNotifier {
       await signOut();
     }
 
-    String message = 'Có lỗi xảy ra (${response.statusCode})';
+    // Cùng câu chữ với website (frontend/src/api.js) khi máy chủ không gửi lý do cụ thể.
+    String message = switch (response.statusCode) {
+      401 => 'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.',
+      403 => 'Bạn không có quyền thực hiện thao tác này.',
+      429 => 'Bạn thao tác quá nhanh, hãy thử lại sau một phút.',
+      >= 500 => 'Máy chủ WashCare đang gặp sự cố, vui lòng thử lại sau ít phút.',
+      _ => 'Có lỗi xảy ra (${response.statusCode}).',
+    };
     if (data is Map<String, dynamic>) {
       if (data['message'] is String && (data['message'] as String).isNotEmpty) {
         message = data['message'] as String;
