@@ -27,7 +27,7 @@ Cần: .NET SDK 9 trở lên, SQL Server Express (dịch vụ `SQL Server (SQLEX
 - Giao diện: `cd frontend`, `npm install`, `npm run dev` (http://localhost:5173, tự chuyển `/api` sang cổng 5080; backend chạy cổng khác thì đặt biến môi trường `API_TARGET`, VD `http://localhost:5090`).
 - Sau khi sửa giao diện: `npm run build` (xuất vào `backend/wwwroot`).
 - Đổi cấu trúc database: `cd backend` rồi `dotnet ef migrations add TenThayDoi -o Data/Migrations`.
-- Kiểm thử toàn bộ luồng (web đang chạy): `node tests/smoke.mjs`. Lệnh này tạo dữ liệu thử, nên reset database trước khi demo.
+- Kiểm thử: xem mục 8. Các bài test tạo dữ liệu thật, nên chạy trên database kiểm thử riêng hoặc reset trước khi demo.
 
 ## 2. Kịch bản demo (khoảng 7 phút)
 
@@ -42,20 +42,19 @@ Mở 2 cửa sổ: một thường (khách), một ẩn danh (nhân viên/admin)
 
 ## 3. Chức năng
 
-- **Khách hàng**: đăng ký/đăng nhập, xem và tìm dịch vụ, gợi ý gói giặt, đặt đơn nhiều dịch vụ, hẹn giờ thu gom/giao, theo dõi tiến độ và lịch sử, nhận thông báo trên web, hủy đơn khi chưa tiếp nhận, thanh toán, sửa hồ sơ, đổi mật khẩu.
-- **Nhân viên**: lọc/tìm đơn, tiếp nhận, trang Giao nhận (đi lấy, đi giao, gọi và chỉ đường), cân và kiểm tra đồ tại tiệm (kèm ảnh mặt cân), chuyển trạng thái kèm ghi chú, xác nhận thu tiền, hủy đơn.
-- **Admin**: toàn bộ quyền nhân viên, quản lý dịch vụ (có tải ảnh) và bảng giá, phí giao nhận, tài khoản nhận tiền, quản lý tài khoản, thống kê doanh thu theo ngày/dịch vụ/trạng thái.
+- **Khách hàng** (web + app Flutter): đăng ký/đăng nhập, quên mật khẩu qua OTP email, xem và tìm dịch vụ, gợi ý gói giặt, đặt đơn nhiều dịch vụ, sổ địa chỉ đồng bộ theo tài khoản, đổi giờ lấy đồ, xác nhận/từ chối báo giá, theo dõi tiến độ, thông báo trong app + thông báo đẩy (FCM), thanh toán tiền mặt/VietQR, đánh giá, khiếu nại.
+- **Nhân viên** (web): bảng "cần xử lý", trang Giao nhận (đi lấy, đi giao, gom tuyến, gọi và chỉ đường), cân và kiểm tra đồ (ảnh mặt cân), gửi báo giá, giao thất bại / hẹn lại, xác nhận thu tiền, nhận đơn tại quầy, bàn giao ca.
+- **Admin** (web): toàn bộ quyền nhân viên, phân công, dịch vụ và bảng giá, cấu hình tiệm (giờ mở cửa, ngày nghỉ, số đơn lấy tối đa mỗi giờ, phí giao, ưu đãi, tài khoản nhận tiền), tài khoản, thống kê và đối soát tiền cuối ngày theo người thu, hoàn tiền, hoàn tác đơn, nhật ký thao tác.
 
 ### Quy trình đơn hàng
 
 ```
-Chờ tiếp nhận → Đã nhận → Đang giặt → Đã xong → Đang giao → Hoàn thành
-      └──────────┴──→ Đã hủy
+Chờ lấy đồ → Đã lấy đồ → Chờ xác nhận giá → Đang giặt → Đã giặt xong → Đang giao → Hoàn thành
+     │            │              └─ khách từ chối → Đang trả đồ → Đã trả đồ
+     └────────────┴─→ Đã hủy                         (giao thất bại → về Đã giặt xong, hẹn lại)
 ```
 
-Quy tắc: không nhảy bước; khách không cần cân trước (chọn cỡ túi, giá tạm tính), tiệm cân ở bước "Đã nhận" rồi mới được giặt; khách chỉ báo chuyển khoản từ lúc "Đang giặt"; tiền mặt chỉ thu ở bước "Đang giao"; chỉ sửa số lượng khi chưa giặt và chưa thanh toán; phải thu tiền mới hoàn thành; đơn đã thanh toán không hủy được.
-
-So với đề cương, hệ thống thêm 3 trạng thái *Chờ tiếp nhận*, *Hoàn thành*, *Đã hủy*.
+Quy tắc (backend kiểm soát, file `backend/Services/OrderRules.cs`): không nhảy bước; khách không cần cân trước (giá tạm tính), tiệm cân/đếm rồi gửi báo giá, khách đồng ý mới giặt; tiền mặt chỉ thu khi giao; phải thu tiền mới hoàn thành; đơn đã thanh toán không hủy được; lịch lấy/giao phải trong giờ mở cửa, không rơi vào ngày nghỉ và khung giờ chưa kín.
 
 ## 4. Thiết kế
 
@@ -114,12 +113,15 @@ erDiagram
 ```
 
 ```
-backend/Controllers   API: Auth, Catalog (dịch vụ, cấu hình, gợi ý), Orders, Admin
-backend/Services      Quy tắc đơn hàng và tính giá, gợi ý, JWT, lưu ảnh riêng tư
+backend/Controllers   API (HTTP): Auth, Catalog, Orders (+ OrderRequests/OrderViews), Shift, Admin, Notifications, Addresses
+backend/Services      Quy tắc nghiệp vụ thuần (OrderRules), thông báo + push FCM + SignalR, nhắc việc, email OTP, JWT, ảnh
 backend/Data          Entity, DbContext, migration, dữ liệu mẫu
-frontend/src/pages    Các trang giao diện Web (React + Vite + Bootstrap)
-mobile/lib            Ứng dụng di động Khách hàng (Flutter, dùng chung REST API)
-tests/smoke.mjs       Kiểm thử luồng nghiệp vụ và phân quyền
+backend.Tests         Unit test xUnit cho quy tắc nghiệp vụ
+frontend/src          Website React + Vite + Bootstrap (pages/ mỗi trang một file, ui.jsx thành phần dùng chung, api.js gọi API)
+frontend/e2e          Kiểm thử giao diện Playwright
+mobile/lib            App Flutter cho khách hàng (xem mobile/README.md)
+tests/                Smoke test, kịch bản nghiệp vụ, đo hiệu suất (gọi API thật)
+docs/                 Hướng dẫn triển khai (DEPLOYMENT.md) và hồ sơ kiểm định (audit/)
 ```
 
 | API | Quyền |
@@ -160,16 +162,26 @@ flutter pub get
 flutter run
 ```
 
+- Thông báo đẩy: thêm `--dart-define-from-file=<thư mục bí mật>/firebase-defines.json` (không có thì app vẫn chạy, chỉ không nhận push).
 - Mặc định trên **Android Emulator**, app tự kết nối tới `http://10.0.2.2:5080/api` (cùng máy chủ và database `GiatUiDb` với bản Web).
 - Khi chạy trên điện thoại thật cùng mạng Wi-Fi: chạy backend với `dotnet run --urls http://0.0.0.0:5080` rồi chạy `flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:5080/api`.
 - Cách trên chỉ dùng cho bản **debug** (`flutter run`). Bản **release** chỉ chấp nhận `API_URL=https://...` (ứng dụng tự chặn HTTP để không lộ mật khẩu). Cách đưa backend lên HTTPS, cấu hình email OTP và thông báo đẩy Firebase: xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## 8. Báo cáo kiểm định
+## 8. Kiểm thử
 
-Kết quả rà soát, danh sách lỗi đã sửa/còn mở và test case: [`docs/audit/`](docs/audit/FINAL_REPORT.md).
+Chạy backend trên database kiểm thử riêng (VD cổng 5090, `ConnectionStrings__Default=...GiatUiDb_Audit...`), rồi:
+
+| Lệnh | Kiểm tra |
+|---|---|
+| `dotnet test backend.Tests` | Quy tắc giá, trạng thái, thanh toán, lịch hẹn, ngày nghỉ, khung giờ |
+| `BASE=http://localhost:5090 node tests/smoke.mjs` | Luồng nghiệp vụ và phân quyền qua API (OTP cần `SINK=` của `tests/smtp-sink.mjs`) |
+| `node tests/scenarios.mjs` | 30 kịch bản vận hành |
+| `cd frontend && npm run lint && npm run test:e2e` | Giao diện web bằng Playwright (Edge), gồm luồng xuyên vai trò và responsive |
+| `cd mobile && flutter analyze && flutter test` | App Flutter |
+
+Hồ sơ kiểm định, danh sách lỗi và danh mục màn hình: [`docs/audit/`](docs/audit/ACCEPTANCE_REPORT.md).
 
 ## 9. Hướng phát triển
 
-- Đưa lên môi trường thực tế: bật HTTPS, đổi mật khẩu demo, tắt Swagger.
-- Nối SMTP Email/FCM Push Notification thật và đối soát tự động cổng thanh toán VietQR.
-- Mở rộng đa chi nhánh và phân tuyến shipper theo khu vực.
+- Trước khi chạy thật: HTTPS, đổi mật khẩu demo, tắt Swagger, cấu hình SMTP và Firebase (xem `docs/DEPLOYMENT.md`), thử push trên điện thoại thật.
+- Đối soát tự động cổng thanh toán VietQR; đa chi nhánh; phân tuyến theo khu vực.

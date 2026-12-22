@@ -1,3 +1,12 @@
+# Changelog nghiệm thu – 22/12/2026
+
+- Giới hạn số đơn lấy mỗi giờ (`Settings.MaxPickupsPerHour`, migration `PickupCapacity`), gợi ý khung trống gần nhất.
+- Bàn giao ca (`api/shift`, nút "Bàn giao ca" ở trang Giao nhận).
+- Push: 1 thông báo/đơn (tag `o{id}`), gỡ khi mở đơn và khi đăng xuất; Enter ở ô mật khẩu Mobile để đăng nhập.
+- Mobile: xóa code chết và thư mục nền tảng không dùng; sửa tràn thanh đặt đơn ở màn hẹp; chữ không còn đè thanh trạng thái khi cuộn; `dart format`.
+- Web: E2E Playwright 13 bài (`npm run test:e2e`).
+- `.editorconfig`; README gốc và `mobile/README.md` viết lại cho đúng code; `INVENTORY.md`, `ACCEPTANCE_REPORT.md`.
+
 # Changelog audit đợt 3 – 22/12/2026
 
 - Push FCM chạy thật: project Spark `washcare-ca1f0`, file khóa ngoài repo; dispatcher gửi hết hàng đợi, không đẩy lịch sử cũ cho thiết bị mới; icon thương hiệu; thẻ bật lại quyền; chống mở trùng khi nhấn.

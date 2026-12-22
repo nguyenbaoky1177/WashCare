@@ -74,5 +74,11 @@
 | R3-04 | P3 | Icon thông báo / app là logo Flutter | Đã sửa (splash debug vẫn cũ) |
 | R3-05 | P2 | Màn Đặt đơn Mobile một trang dài, không xem lại trước khi đặt | Đã sửa (3 bước) |
 | R3-06 | P3 | Chi tiết đơn: không gọi tiệm được ở đa số trạng thái; QR lớn cho cả đơn tiền mặt | Đã sửa |
-| R3-07 | P3 | Thông báo "chờ xác nhận" cũ vẫn trên thanh thông báo sau khi đã đồng ý | **Chưa sửa** (nhấn vào vẫn hiện trạng thái mới nhất) |
-| R3-08 | P3 | Enter ở ô mật khẩu Mobile không đăng nhập | **Chưa sửa** |
+| R3-07 | P3 | Thông báo "chờ xác nhận" cũ vẫn trên thanh thông báo sau khi đã đồng ý | Đã sửa: 1 thông báo/đơn, gỡ khi mở đơn và khi đăng xuất (kiểm trên emulator, trừ đăng xuất) |
+| R3-08 | P3 | Enter ở ô mật khẩu Mobile không đăng nhập | Đã sửa (chỉ đọc code + analyze, chưa bấm trên emulator) |
+| R3-09 | P2 | Thanh đặt đơn Mobile tràn 225px ở màn 320px khi tăng cỡ chữ hệ thống (widget test cũ kiểm một widget không còn dùng) | Đã sửa, có widget test |
+| R3-10 | P3 | Câu lỗi mạng/5xx khác nhau giữa Web và Mobile; đánh giá đơn thất bại không nói lý do | Đã sửa |
+| R3-11 | P3 | Code chết: 3 file Mobile không ai dùng, thư mục windows/linux/macos/web của Flutter | Đã xóa |
+| R3-12 | P3 | Cuộn lên ở Trang chủ, Đơn hàng, Chi tiết đơn, Tài khoản: chữ đè lên giờ/pin của thanh trạng thái | Đã sửa, kiểm trên emulator |
+| R3-13 | P2 | Không giới hạn số đơn lấy mỗi giờ, tiệm có thể nhận quá sức shipper | Đã thêm cấu hình, mặc định 0 = không giới hạn; có thể vượt 1 đơn khi hai khách đặt cùng lúc (đã ghi trong code) |
+| R3-14 | P2 | Không có bàn giao ca: nhân viên nghỉ thì chuyến vẫn treo tên họ | Đã thêm "Bàn giao ca" |

@@ -1,6 +1,28 @@
 # Tiến độ audit
 
-> Đọc file này trước khi tiếp tục ở phiên sau. Cập nhật: 22/12/2026.
+> Đọc file này trước khi tiếp tục ở phiên sau. Cập nhật: 22/12/2026 (nghiệm thu).
+
+## Checklist nghiệm thu
+
+| # | Nhóm | Trạng thái | Ghi chú |
+|---|---|---|---|
+| 01 | Inventory và baseline | PASS | `INVENTORY.md` |
+| 02 | Backend và database | PASS | 52 unit test, smoke, scenarios |
+| 03 | Frontend architecture | IN PROGRESS | `OrderDetail.jsx` 841 dòng cần tách |
+| 04 | Flutter architecture | IN PROGRESS | `home_page.dart` 1.636 dòng cần tách |
+| 05 | Website UI/UX | PASS | Responsive 6 chiều rộng (E2E) |
+| 06 | Mobile UI/UX | IN PROGRESS | Trang chủ còn dày |
+| 07 | Business flows | PASS | E2E FLOW-01/02 + 30 kịch bản API |
+| 08 | Cross-platform sync | PASS | Đợt 1–2 |
+| 09 | Notifications | PASS trên emulator / BLOCKED máy thật | Cần điện thoại thật |
+| 10 | Functional testing | IN PROGRESS | 21/26 nhóm qua UI, 5 chỉ qua API |
+| 11 | Clean code | PASS | Code chết đã xóa, lint/analyze sạch |
+| 12 | Cleanup | PASS | Thư mục cũ ngoài Git không xóa (của chủ dự án) |
+| 13 | Regression testing | PASS | Toàn bộ bộ test đạt 22/12 |
+| 14 | Documentation | PASS | README, `mobile/README.md`, `ACCEPTANCE_REPORT.md` |
+| 15 | Final acceptance | PASS | `ACCEPTANCE_REPORT.md` |
+
+**Việc tiếp theo:** bấm thử trên emulator Enter-đăng nhập và bộ chọn ngày có ngày nghỉ; tách `home_page.dart` / `OrderDetail.jsx`; E2E cho tải ảnh, CSV, hoàn tiền; push trên máy thật.
 
 ## Cách dựng lại môi trường kiểm thử (không đụng DB thật)
 
