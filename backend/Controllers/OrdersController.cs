@@ -31,6 +31,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     private async Task<string?> CheckHours(DateTime t, string what = "Tiệm thu gom và giao đồ")
     {
         var s = await Shop();
+        if (Schedule.IsClosed(t, s.ClosedDates)) return $"Tiệm nghỉ ngày {t:dd/MM/yyyy}, hãy chọn ngày khác.";
         return Schedule.InHours(t, s.OpenHour, s.CloseHour) ? null : $"{what} từ {s.OpenHour}:00 đến {s.CloseHour}:00.";
     }
 

@@ -201,3 +201,16 @@ public class LoyaltyAndPushTests
         Assert.False(NotificationDispatcher.Targets(new DeviceToken { UserId = 1, UpdatedAt = at.AddMinutes(5) }, n));  // máy đăng nhập sau sự kiện
     }
 }
+
+public class ClosedDatesTests
+{
+    [Fact]
+    public void Parses_and_detects_closed_days()
+    {
+        Assert.Equal(2, Schedule.ParseClosedDates(" 2027-02-17, 2027-02-18 ,2027-02-17")!.Count);
+        Assert.Empty(Schedule.ParseClosedDates("")!);
+        Assert.Null(Schedule.ParseClosedDates("17/02/2027"));
+        Assert.True(Schedule.IsClosed(new DateTime(2027, 2, 17, 9, 0, 0), "2027-02-17"));
+        Assert.False(Schedule.IsClosed(new DateTime(2027, 2, 16, 9, 0, 0), "2027-02-17"));
+    }
+}

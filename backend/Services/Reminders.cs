@@ -40,7 +40,7 @@ public class ReminderService(IServiceScopeFactory scopes, Microsoft.Extensions.O
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var notifier = scope.ServiceProvider.GetRequiredService<Notifier>();
         var s = await db.Settings.AsNoTracking().SingleAsync(ct);
-        if (now.Hour < s.OpenHour || now.Hour >= s.CloseHour) return 0;
+        if (now.Hour < s.OpenHour || now.Hour >= s.CloseHour || Schedule.IsClosed(now, s.ClosedDates)) return 0;
 
         var existing = await db.Notifications.Where(n => n.DedupKey != null && n.CreatedAt > now.AddDays(-31))
             .Select(n => new { n.UserId, n.DedupKey }).ToListAsync(ct);

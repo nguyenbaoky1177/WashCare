@@ -148,7 +148,7 @@ export default function Checkout() {
               )}
               <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} />
               <Field className="col-md-6" label="Giờ giao trả" form="order" type="datetime-local" required min={earliest} max="9998-12-31T23:59" {...bind('deliveryAt')} value={delivery} />
-              <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {shop.openHour}:00 đến {shop.closeHour}:00. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
+              <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {shop.openHour}:00 đến {shop.closeHour}:00{shop.closedDates ? ` (nghỉ ngày ${shop.closedDates.split(',').map((d) => d.split('-').reverse().join('/')).join(', ')})` : ''}. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
               <Field className="col-12" label="Ghi chú" as="textarea" form="order" rows={2} maxLength={500} placeholder="Vết bẩn cần lưu ý, cách liên hệ..." {...bind('note')} />
             </div>
           </div></div>

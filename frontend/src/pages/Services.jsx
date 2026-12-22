@@ -87,6 +87,7 @@ function ShopForm() {
           <Field className="col-md-5" label="Địa chỉ" maxLength={250} {...bind('shopAddress')} />
           <Field className="col-6 col-md-3" label="Giờ mở cửa" type="number" required min={0} max={23} {...bind('openHour')} />
           <Field className="col-6 col-md-3" label="Giờ đóng cửa" type="number" required min={1} max={24} {...bind('closeHour')} />
+          <Field className="col-md-6" label="Ngày nghỉ (lễ, Tết) — dạng 2027-02-17, cách nhau dấu phẩy" maxLength={1000} placeholder="2027-02-16, 2027-02-17" value={data.closedDates ?? ''} onChange={(e) => setData({ ...data, closedDates: e.target.value })} />
           <Field className="col-md-3" label="Phí giao nhận (đ)" type="number" required min={0} max={1000000} {...bind('shippingFee')} />
           <Field className="col-md-3" label="Miễn phí giao từ (đ, 0 = tắt)" type="number" required min={0} {...bind('freeShipFrom')} />
           <Field className="col-md-6" label="Ưu đãi thân thiết mỗi (N đơn, 0 = tắt)" type="number" required min={0} max={100} {...bind('loyaltyEveryOrders')} />

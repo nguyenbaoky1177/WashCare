@@ -48,6 +48,7 @@ public class SettingsRequest
     [StringLength(500)] public string? CompensationPolicy { get; set; }
     [Range(0, 23, ErrorMessage = "Giờ mở cửa từ 0 đến 23.")] public int OpenHour { get; set; } = 7;
     [Range(1, 24, ErrorMessage = "Giờ đóng cửa từ 1 đến 24.")] public int CloseHour { get; set; } = 21;
+    [StringLength(1000)] public string? ClosedDates { get; set; }
 }
 
 public class SuggestRequest
@@ -124,8 +125,11 @@ public class CatalogController(AppDbContext db) : ApiBase
     public async Task<ActionResult<ShopSettings>> UpdateSettings(SettingsRequest r)
     {
         if (r.OpenHour >= r.CloseHour) return Fail("Giờ đóng cửa phải sau giờ mở cửa.");
+        if (Schedule.ParseClosedDates(r.ClosedDates) is not { } closed)
+            return Fail("Ngày nghỉ không hợp lệ: nhập dạng 2027-02-17, cách nhau bởi dấu phẩy.");
         var s = await db.Settings.SingleAsync();
         (s.OpenHour, s.CloseHour) = (r.OpenHour, r.CloseHour);
+        s.ClosedDates = string.Join(",", closed.Order().Select(d => d.ToString("yyyy-MM-dd")));
         (s.ShopName, s.ShopPhone, s.ShopAddress) = (r.ShopName.Trim(), r.ShopPhone?.Trim() ?? "", r.ShopAddress?.Trim() ?? "");
         (s.ShippingFee, s.FreeShipFrom) = (Math.Round(r.ShippingFee), Math.Round(r.FreeShipFrom));
         (s.BankCode, s.BankAccountNo, s.BankAccountName, s.MomoPhone) =

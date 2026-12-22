@@ -13,15 +13,26 @@ class ShopSettingsModel {
   final int loyaltyEveryOrders;
   final double loyaltyDiscountAmount;
   final String compensationPolicy;
+
   /// Giờ mở / đóng cửa (tiệm nhận và giao đồ trong khung này), admin cấu hình trên Web.
   final int openHour;
   final int closeHour;
+
+  /// Ngày tiệm nghỉ "yyyy-MM-dd,..." (backend cũng chặn, đây chỉ để báo sớm cho khách).
+  final String closedDates;
+
+  bool isClosed(DateTime t) {
+    final day =
+        '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+    return closedDates.split(',').map((x) => x.trim()).contains(day);
+  }
 
   String get hoursLabel => '$openHour:00 – $closeHour:00';
 
   /// Thời điểm nằm trong giờ mở cửa (đóng cửa đúng giờ tròn vẫn hợp lệ, cùng quy tắc với backend).
   bool inHours(DateTime t) =>
-      t.hour >= openHour && (t.hour < closeHour || (t.hour == closeHour && t.minute == 0));
+      t.hour >= openHour &&
+      (t.hour < closeHour || (t.hour == closeHour && t.minute == 0));
 
   const ShopSettingsModel({
     this.shopName = 'WashCare',
@@ -38,6 +49,7 @@ class ShopSettingsModel {
     this.compensationPolicy = '',
     this.openHour = 7,
     this.closeHour = 21,
+    this.closedDates = '',
   });
 
   factory ShopSettingsModel.fromJson(Map<String, dynamic> j) {
@@ -59,6 +71,7 @@ class ShopSettingsModel {
       compensationPolicy: (j['compensationPolicy'] ?? '').toString(),
       openHour: (j['openHour'] as num?)?.toInt() ?? 7,
       closeHour: (j['closeHour'] as num?)?.toInt() ?? 21,
+      closedDates: (j['closedDates'] ?? '').toString(),
     );
   }
 }
@@ -125,17 +138,15 @@ class SettingsService {
     String note = '',
     bool urgent = false,
   }) async {
-    final res =
-        await ApiClient.instance.post(
-              '/suggest',
-              body: {
-                'itemType': itemType,
-                'material': material,
-                'note': note,
-                'urgent': urgent,
-              },
-            )
-            as Map<String, dynamic>;
+    final res = await ApiClient.instance.post(
+      '/suggest',
+      body: {
+        'itemType': itemType,
+        'material': material,
+        'note': note,
+        'urgent': urgent,
+      },
+    ) as Map<String, dynamic>;
     return res;
   }
 }

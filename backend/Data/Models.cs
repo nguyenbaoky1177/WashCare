@@ -160,6 +160,8 @@ public class ShopSettings
     /// <summary>Giờ nhận và giao đồ (giờ tiệm).</summary>
     public int OpenHour { get; set; } = 7;
     public int CloseHour { get; set; } = 21;
+    /// <summary>Ngày tiệm nghỉ (lễ, Tết), dạng "yyyy-MM-dd" cách nhau bởi dấu phẩy: không nhận lịch lấy/giao.</summary>
+    [MaxLength(1000)] public string ClosedDates { get; set; } = "";
     [MaxLength(500)] public string CompensationPolicy { get; set; } = "Tiệm cam kết kiểm đếm kỹ và bồi hoàn đến 100% giá trị đơn hoặc thỏa thuận đền bù khi xảy ra thiếu đồ, hư hại do lỗi quy trình giặt ủi.";
 }
 

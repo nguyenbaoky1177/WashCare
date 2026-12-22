@@ -32,6 +32,21 @@ public static class Schedule
     public static bool InHours(DateTime t, int open, int close) =>
         t.Hour >= open && (t.Hour < close || (t.Hour == close && t.Minute == 0 && t.Second == 0));
 
+    /// <summary>Đọc danh sách ngày nghỉ; null nếu có ngày sai định dạng. Chuỗi rỗng = không nghỉ ngày nào.</summary>
+    public static HashSet<DateOnly>? ParseClosedDates(string? text)
+    {
+        var set = new HashSet<DateOnly>();
+        foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!DateOnly.TryParseExact(part, "yyyy-MM-dd", out var d)) return null;
+            set.Add(d);
+        }
+        return set;
+    }
+
+    public static bool IsClosed(DateTime t, string closedDates) =>
+        ParseClosedDates(closedDates)?.Contains(DateOnly.FromDateTime(t)) == true;
+
     /// <summary>Nhân viên cần thời gian di chuyển; không nhận lịch quá xa.</summary>
     public static string? CheckPickup(DateTime pickup, DateTime now)
     {

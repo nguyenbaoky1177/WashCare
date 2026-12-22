@@ -598,6 +598,11 @@ namespace GiatUi.Api.Data.Migrations
                     b.Property<int>("CloseHour")
                         .HasColumnType("int");
 
+                    b.Property<string>("ClosedDates")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("CompensationPolicy")
                         .IsRequired()
                         .HasMaxLength(500)
