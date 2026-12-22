@@ -17,7 +17,6 @@ import '../widgets/shop_time_picker.dart';
 import '../widgets/order_review_dialog.dart';
 import '../widgets/order_status_badge.dart';
 import '../widgets/washcare_illustrations.dart';
-import '../widgets/washcare_ui.dart';
 
 class CustomerOrderDetailPage extends StatefulWidget {
   final OrderModel order;
@@ -38,13 +37,48 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
   Timer? _pollTimer;
 
   static const _stages = [
-    ('pending', 'Chờ lấy đồ', 'Tiệm đã nhận đơn và hẹn giờ thu gom', Icons.schedule_rounded),
-    ('received', 'Đã lấy đồ', 'Đồ đang về tiệm để cân/đếm và kiểm tra', Icons.inventory_2_outlined),
-    ('quoted', 'Chờ xác nhận giá', 'Tiệm đã cân/đếm và gửi báo giá thực tế', Icons.receipt_long_outlined),
-    ('washing', 'Đang giặt', 'Đang phân loại, giặt sạch và sấy thơm', Icons.local_laundry_service_outlined),
-    ('done', 'Đã giặt xong', 'Đồ đã đóng gói, sẵn sàng giao trả', Icons.check_circle_outline),
-    ('delivering', 'Đang giao', 'Nhân viên đang trên đường giao trả đồ', Icons.local_shipping_outlined),
-    ('completed', 'Hoàn thành', 'Đã giao đủ đồ sạch và hoàn tất đơn', Icons.task_alt_rounded),
+    (
+      'pending',
+      'Chờ lấy đồ',
+      'Tiệm đã nhận đơn và hẹn giờ thu gom',
+      Icons.schedule_rounded,
+    ),
+    (
+      'received',
+      'Đã lấy đồ',
+      'Đồ đang về tiệm để cân/đếm và kiểm tra',
+      Icons.inventory_2_outlined,
+    ),
+    (
+      'quoted',
+      'Chờ xác nhận giá',
+      'Tiệm đã cân/đếm và gửi báo giá thực tế',
+      Icons.receipt_long_outlined,
+    ),
+    (
+      'washing',
+      'Đang giặt',
+      'Đang phân loại, giặt sạch và sấy thơm',
+      Icons.local_laundry_service_outlined,
+    ),
+    (
+      'done',
+      'Đã giặt xong',
+      'Đồ đã đóng gói, sẵn sàng giao trả',
+      Icons.check_circle_outline,
+    ),
+    (
+      'delivering',
+      'Đang giao',
+      'Nhân viên đang trên đường giao trả đồ',
+      Icons.local_shipping_outlined,
+    ),
+    (
+      'completed',
+      'Hoàn thành',
+      'Đã giao đủ đồ sạch và hoàn tất đơn',
+      Icons.task_alt_rounded,
+    ),
   ];
 
   @override
@@ -127,9 +161,8 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Thao tác thất bại: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Thao tác thất bại: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -150,9 +183,8 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lỗi: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Lỗi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -184,14 +216,12 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       final updated = await OrderService.cancelOrder(_order.id);
       if (!mounted) return;
       setState(() => _order = updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã hủy đơn hàng.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Đã hủy đơn hàng.')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hủy đơn thất bại: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Hủy đơn thất bại: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -212,9 +242,16 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       final updated = await OrderService.reschedulePickup(_order.id, picked);
       if (!mounted) return;
       setState(() => _order = updated);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã đổi giờ lấy đồ. Tiệm đã được thông báo.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã đổi giờ lấy đồ. Tiệm đã được thông báo.'),
+        ),
+      );
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -246,7 +283,9 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Gửi khiếu nại / Báo sự cố'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -300,9 +339,8 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gửi khiếu nại thất bại: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gửi khiếu nại thất bại: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -356,6 +394,19 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
     );
   }
 
+  bool _showQr = false;
+
+  /// Câu "việc sắp diễn ra" theo trạng thái, để khách không phải đọc cả dòng thời gian.
+  String? get _nextHint => switch (_order.status) {
+    'pending' => 'Tiệm đến lấy đồ lúc ${_order.formattedPickupTime}',
+    'received' => 'Tiệm đang cân/đếm đồ, bạn sẽ nhận báo giá để xác nhận',
+    'washing' => 'Dự kiến giao lúc ${_order.formattedDeliveryTime}',
+    'done' => 'Đồ đã giặt xong, tiệm giao lúc ${_order.formattedDeliveryTime}',
+    'delivering' => 'Nhân viên đang giao, vui lòng để ý điện thoại',
+    'returning' => 'Tiệm đang sắp xếp mang trả lại đồ cho bạn',
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
@@ -370,147 +421,167 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
         : 'Tiền mặt khi nhận';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: context.isDarkTheme
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.pageSurface,
-        bottomNavigationBar: _order.canCancel || _order.isCompleted
-            ? Container(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad + 12),
-                decoration: BoxDecoration(
-                  color: context.cardSurface,
-                  border: Border(top: BorderSide(color: context.cardOutline)),
-                ),
-                child: Row(
-                  children: [
-                    if (_order.canCancel)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.red,
-                            side: const BorderSide(color: Color(0xFFFCA5A5)),
-                          ),
-                          onPressed: _busy ? null : _cancelOrder,
-                          icon: const Icon(Icons.cancel_outlined, size: 18),
-                          label: const Text('Hủy đơn'),
-                        ),
-                      ),
-                    if (_order.isCompleted)
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: amberAccent,
-                            foregroundColor: amberInk,
-                          ),
-                          onPressed: _openReview,
-                          icon: const Icon(Icons.star_rounded, size: 18),
-                          label: Text(
-                            _review != null || _order.rating != null
-                                ? 'Xem đánh giá (${_review?.rating ?? _order.rating}★)'
-                                : 'Đánh giá dịch vụ',
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: 10),
-                    OutlinedButton.icon(
-                      onPressed: _callHotline,
-                      icon: const Icon(Icons.call_outlined, size: 18),
-                      label: const Text('Gọi tiệm'),
+        // Khách luôn liên hệ được tiệm; hủy/đánh giá chỉ hiện khi áp dụng.
+        bottomNavigationBar: Container(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad + 12),
+          decoration: BoxDecoration(
+            color: context.cardSurface,
+            border: Border(top: BorderSide(color: context.cardOutline)),
+          ),
+          child: Row(
+            children: [
+              if (_order.canCancel)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
                     ),
-                  ],
+                    onPressed: _busy ? null : _cancelOrder,
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Hủy đơn'),
+                  ),
                 ),
-              )
-            : null,
+              if (_order.isCompleted)
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: amberAccent,
+                      foregroundColor: amberInk,
+                    ),
+                    onPressed: _openReview,
+                    icon: const Icon(Icons.star_rounded, size: 18),
+                    label: Text(
+                      _review != null || _order.rating != null
+                          ? 'Xem đánh giá (${_review?.rating ?? _order.rating}★)'
+                          : 'Đánh giá dịch vụ',
+                    ),
+                  ),
+                ),
+              if (_order.canCancel || _order.isCompleted) ...[
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  onPressed: _callHotline,
+                  icon: const Icon(Icons.call_outlined, size: 18),
+                  label: const Text('Gọi tiệm'),
+                ),
+              ] else
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _callHotline,
+                    icon: const Icon(Icons.call_outlined, size: 18),
+                    label: const Text('Gọi tiệm'),
+                  ),
+                ),
+            ],
+          ),
+        ),
         body: RefreshIndicator(
           edgeOffset: topPad + 20,
           onRefresh: _reloadOrder,
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              // 1. CURVED DARK NAVY HERO HEADER
+              // 1. TÓM TẮT ĐƠN: trạng thái, số tiền và việc sắp diễn ra (thông tin khách cần nhất).
               Container(
-                decoration: const BoxDecoration(
-                  gradient: heroGradient,
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(28),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
+                color: context.cardSurface,
+                padding: EdgeInsets.fromLTRB(4, topPad + 4, 8, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Positioned.fill(child: WashCareBubblesBackdrop()),
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Quay lại',
+                          icon: Icon(
+                            Icons.arrow_back_rounded,
+                            color: context.headingColor,
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        Expanded(
+                          child: Text(
+                            'Đơn ${_order.displayCode}',
+                            style: TextStyle(
+                              color: context.headingColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tải lại',
+                          icon: Icon(
+                            Icons.refresh_rounded,
+                            color: context.headingColor,
+                          ),
+                          onPressed: _reloadOrder,
+                        ),
+                      ],
+                    ),
                     Padding(
-                      padding: EdgeInsets.fromLTRB(12, topPad + 8, 16, 22),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.arrow_back_ios_new_rounded,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                                onPressed: () => Navigator.pop(context),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  'Đơn ${_order.displayCode}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.refresh_rounded,
-                                  color: Colors.white,
-                                ),
-                                onPressed: _reloadOrder,
-                              ),
-                            ],
-                          ),
+                          OrderStatusBadge(order: _order),
                           const SizedBox(height: 10),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      OrderStatusBadge(
-                                        order: _order,
-                                        backgroundAlpha: 0.22,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _order.formattedTotalPrice,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.6,
-                                        ),
-                                      ),
-                                      Text(
-                                        '$methodLabel · $payLabel',
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.76,
-                                          ),
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            _order.formattedTotalPrice,
+                            style: TextStyle(
+                              color: context.headingColor,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
                             ),
                           ),
+                          Text(
+                            // Trước khi tiệm cân/đếm và khách đồng ý báo giá, số tiền chỉ là tạm tính.
+                            '${_order.isPending || _order.status == 'received' ? 'Tạm tính · ' : ''}$methodLabel · $payLabel',
+                            style: TextStyle(
+                              color: context.mutedColor,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (_nextHint case final hint?) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: primaryBlue.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    size: 18,
+                                    color: primaryBlue,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      hint,
+                                      style: TextStyle(
+                                        color: context.headingColor,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -662,7 +733,10 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                     const SizedBox(height: 2),
                     Text(
                       current.$3,
-                      style: TextStyle(fontSize: 12.5, color: context.mutedColor),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.mutedColor,
+                      ),
                     ),
                   ],
                 ),
@@ -942,6 +1016,21 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
   );
 
   Widget _buildTransferCard() {
+    // Khách chọn tiền mặt: chỉ gợi ý chuyển khoản, mở mã QR khi khách muốn.
+    if (_order.paymentMethod != 'vietqr' && !_showQr) {
+      return _sectionCard(
+        icon: Icons.qr_code_2_rounded,
+        title: 'Muốn chuyển khoản trước?',
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _showQr = true),
+            icon: const Icon(Icons.expand_more_rounded),
+            label: const Text('Hiện mã VietQR'),
+          ),
+        ),
+      );
+    }
     final qrUrl = VietQrHelper.generateQrUrl(
       amount: _order.totalPrice,
       orderId: _order.id,
@@ -1014,11 +1103,23 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       title: 'Thông tin giao nhận',
       child: Column(
         children: [
-          row(Icons.person_outline, 'Người liên hệ', '${_order.customerName} · ${_order.phone}'),
+          row(
+            Icons.person_outline,
+            'Người liên hệ',
+            '${_order.customerName} · ${_order.phone}',
+          ),
           row(Icons.home_outlined, 'Địa chỉ', _order.address),
-          row(Icons.schedule_outlined, 'Giờ thu gom', _order.formattedPickupTime),
+          row(
+            Icons.schedule_outlined,
+            'Giờ thu gom',
+            _order.formattedPickupTime,
+          ),
           if (_order.deliveryTime != null)
-            row(Icons.local_shipping_outlined, 'Dự kiến giao trả', _order.formattedDeliveryTime),
+            row(
+              Icons.local_shipping_outlined,
+              'Dự kiến giao trả',
+              _order.formattedDeliveryTime,
+            ),
           if (_order.note?.isNotEmpty ?? false)
             row(Icons.note_outlined, 'Ghi chú', _order.note!),
           if (_order.isPending)
