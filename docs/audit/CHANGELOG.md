@@ -1,3 +1,10 @@
+# Changelog audit đợt 3 – 22/12/2026
+
+- Push FCM chạy thật: project Spark `washcare-ca1f0`, file khóa ngoài repo; dispatcher gửi hết hàng đợi, không đẩy lịch sử cũ cho thiết bị mới; icon thương hiệu; thẻ bật lại quyền; chống mở trùng khi nhấn.
+- Mobile: R2-11 (khóa chống trùng qua khi tắt app), R2-10 (giữ danh sách khi tải lỗi); Đặt đơn 3 bước có xem lại; Chi tiết đơn nền sáng, "việc sắp diễn ra", Gọi tiệm luôn có.
+- Backend: tách DTO/view khỏi `OrdersController`, quy tắc lịch/ưu đãi/quá hạn thành hàm thuần; dự án `backend.Tests` 51 test.
+- Nghiệp vụ: đối soát tiền theo người thu (`GET /api/admin/cashbook`), ngày nghỉ của tiệm (`Settings.ClosedDates`, migration `ShopClosedDates`).
+
 # Changelog audit đợt 2 – 22/12/2026
 
 ### Backend

@@ -28,36 +28,25 @@ Thêm cho đợt 2:
 - Smoke test có OTP: `$env:SINK="http://localhost:2580"`.
 - DB kiểm thử hiện có khoảng 10.000 đơn sinh để đo hiệu suất. Đơn sinh ra có `IdempotencyKey LIKE 'bench:%'`, xóa được nếu cần.
 
-## Trạng thái sau đợt 2 (22/12/2026)
+## Trạng thái sau đợt 3 (22/12/2026)
 
-**Đã làm và đã kiểm thử:**
-- Thông báo: outbox, realtime (SignalR), nhắc việc.
-- Sổ địa chỉ theo tài khoản; đổi giờ lấy đồ.
-- Phân công, nhật ký thao tác, OTP qua SMTP (cục bộ), giờ mở cửa cấu hình được.
-- Index danh sách đơn; bản release chặn HTTP.
-- UI Mobile: Trang chủ, Thông báo, thanh điều hướng.
-- Hiệu suất ở 3 mức dữ liệu; mất mạng trên emulator; 30 kịch bản.
+**Đã làm và đã kiểm thử:** push FCM thật trên emulator (mở / nền / đã đóng / màn khóa / từ chối quyền / đăng xuất); R2-10, R2-11; Đặt đơn 3 bước và Chi tiết đơn mới; tách OrdersController + 51 unit test C#; đối soát tiền theo người thu; ngày nghỉ. Chi tiết: ROUND3_REPORT.md.
 
-Chi tiết: ROUND2_REPORT.md.
+**Chạy lại push:** backend cần `Firebase__CredentialsPath=D:\DoAnGiatUi\secrets\firebase-admin.json`; build APK với `--dart-define-from-file=D:/DoAnGiatUi/secrets/firebase-defines.json`.
 
-**Đang bị chặn (cần chủ dự án):**
-- Firebase project, để xác minh push trên máy thật.
-- Tài khoản SMTP.
-- Domain + HTTPS.
+**Đang bị chặn (cần chủ dự án):** điện thoại thật để thử push; tài khoản SMTP; domain + HTTPS.
 
 **Chưa làm:**
-- Danh mục 100% nút bấm và E2E Playwright cho trang Admin.
-- Thiết kế lại màn Đặt đơn và Chi tiết đơn trên Mobile.
-- R2-10, R2-11; ngày nghỉ, công suất, đối soát tiền mặt.
-- Tách `OrdersController`.
+- Danh mục 100% nút bấm và E2E Playwright cho Admin.
+- Giới hạn công suất theo khung giờ; bàn giao ca.
+- R3-07 (gỡ thông báo cũ khỏi thanh thông báo), R3-08 (Enter để đăng nhập).
+- Thiết kế lại Tài khoản / Sổ địa chỉ Mobile.
 
 ## Việc tiếp theo đề xuất
 
-1. Cấu hình Firebase rồi chạy lại luồng 18 bước với điện thoại thật (ROUND2_REPORT.md mục 7).
-2. R2-11 (key nháp đặt đơn) và R2-10.
-3. Thiết kế lại màn Đặt đơn Mobile theo bước (dịch vụ → thời gian/địa chỉ → xác nhận).
-4. Danh mục chức năng + Playwright cho trang Admin.
-5. Báo cáo đối soát tiền mặt theo NV / ngày (dùng `PaidByName`).
+1. Cài APK lên điện thoại thật, chạy lại luồng 18 bước (ROUND2_REPORT.md mục 7).
+2. Playwright cho trang Admin (thêm/sửa/xóa dịch vụ, tài khoản, cấu hình) để có số bao phủ thật.
+3. Giới hạn số đơn mỗi khung giờ lấy đồ.
 
 ## Đã kiểm tra (đợt 1)
 

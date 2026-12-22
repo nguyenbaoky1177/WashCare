@@ -54,12 +54,25 @@
 | R2-07 | P2 | Mobile xóa / đặt mặc định địa chỉ không bắt lỗi | Đã sửa |
 | R2-08 | P3 | Câu chữ "thông báo trên web" lỗi thời | Đã sửa |
 | R2-09 | P3 | Thanh điều hướng Mobile thiếu nhãn | Đã sửa |
-| R2-10 | P3 | Tab Đơn hàng Mobile bỏ dữ liệu cũ khi tải lại thất bại ("Tất cả (0)") | **Chưa sửa** |
-| R2-11 | P2 | Đóng hẳn app giữa chừng rồi đặt lại thì sinh Idempotency-Key mới, có thể tạo đơn trùng nếu lần trước máy chủ đã lưu | **Chưa sửa** (đề xuất lưu key nháp theo phiên đặt đơn) |
-| R2-12 | B | Chưa có ngày nghỉ lễ, công suất theo khung giờ, đối soát tiền mặt theo NV | **Chưa làm** (NOTIFICATIONS_AND_OPERATIONS.md mục 4) |
+| R2-10 | P3 | Tab Đơn hàng Mobile bỏ dữ liệu cũ khi tải lại thất bại ("Tất cả (0)") | Đã sửa đợt 3 |
+| R2-11 | P2 | Đóng hẳn app giữa chừng rồi đặt lại thì sinh Idempotency-Key mới, có thể tạo đơn trùng nếu lần trước máy chủ đã lưu | Đã sửa đợt 3 (khóa lưu theo tài khoản, dùng lại 24 giờ) |
+| R2-12 | B | Chưa có ngày nghỉ lễ, công suất theo khung giờ, đối soát tiền mặt theo NV | Đợt 3: đã làm ngày nghỉ và đối soát; **còn** công suất |
 
 ## Đánh giá UI/UX ngắn
 
 **Website** — điểm mạnh: nhận diện WashCare rõ (xanh đậm + vàng CTA), typography Be Vietnam Pro, trạng thái rỗng/lỗi/đang tải có sẵn, bảng đơn tự chuyển thành thẻ ở màn hình điện thoại, có hỗ trợ `prefers-reduced-motion`, hộp thoại xác nhận cho thao tác quan trọng. Điểm yếu: trang chủ khá nhiều hiệu ứng trang trí (blob trôi, thẻ nổi), cột phải trang chi tiết đơn hẹp ở laptop (O10).
 
 **Mobile** — điểm mạnh: CTA chính lớn, vùng chạm ≥ 48dp, bottom navigation rõ, thẻ đơn đang xử lý trên trang chủ có thanh tiến trình, bàn phím không che ô nhập (form cuộn), giữ đăng nhập sau khi tắt mở app, nút chặn bấm trùng khi đang gửi. Điểm yếu: O11, O12; trang đặt đơn dài (3 bước trên 1 trang cuộn) nhưng chấp nhận được.
+
+## Đợt 3: lỗi mới (chi tiết trong ROUND3_REPORT.md)
+
+| Mã | Mức | Lỗi | Trạng thái |
+|---|---|---|---|
+| R3-01 | P1 | Dispatcher push chỉ gửi 100 bản ghi/30 giây, thông báo mới chờ hàng giờ khi hàng đợi dồn | Đã sửa, đã kiểm với FCM thật |
+| R3-02 | P2 | Thiết bị vừa đăng ký nhận lại toàn bộ thông báo cũ (48 cái) | Đã sửa, đã kiểm |
+| R3-03 | P2 | Thẻ "bật lại quyền thông báo" không bao giờ hiện khi người dùng từ chối vĩnh viễn | Đã sửa, đã kiểm |
+| R3-04 | P3 | Icon thông báo / app là logo Flutter | Đã sửa (splash debug vẫn cũ) |
+| R3-05 | P2 | Màn Đặt đơn Mobile một trang dài, không xem lại trước khi đặt | Đã sửa (3 bước) |
+| R3-06 | P3 | Chi tiết đơn: không gọi tiệm được ở đa số trạng thái; QR lớn cho cả đơn tiền mặt | Đã sửa |
+| R3-07 | P3 | Thông báo "chờ xác nhận" cũ vẫn trên thanh thông báo sau khi đã đồng ý | **Chưa sửa** (nhấn vào vẫn hiện trạng thái mới nhất) |
+| R3-08 | P3 | Enter ở ô mật khẩu Mobile không đăng nhập | **Chưa sửa** |
