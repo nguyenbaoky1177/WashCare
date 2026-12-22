@@ -153,6 +153,29 @@ class _OrderPageState extends State<OrderPage> {
     }
   }
 
+  /// Back ở bước 1 khi đã chọn dịch vụ: hỏi trước khi bỏ đơn đang soạn.
+  Future<void> _confirmDiscard() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Bỏ đơn đang soạn?'),
+        content: const Text('Các dịch vụ bạn đã chọn sẽ không được lưu.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tiếp tục đặt'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Bỏ đơn'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
+  }
+
   List<ServiceModel> get _pickedServices =>
       _services.where((s) => (_quantities[s.id] ?? 0) > 0).toList();
 
@@ -454,9 +477,14 @@ class _OrderPageState extends State<OrderPage> {
       double.infinity,
     );
     return PopScope(
-      canPop: _step == 0,
+      canPop: _step == 0 && _pickedServices.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _goTo(_step - 1);
+        if (didPop) return;
+        if (_step > 0) {
+          _goTo(_step - 1);
+        } else {
+          _confirmDiscard();
+        }
       },
       child: Scaffold(
         backgroundColor: context.pageSurface,

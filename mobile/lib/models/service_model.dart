@@ -64,20 +64,17 @@ class ServiceModel {
     return formatVnd(price, unit: false);
   }
 
+  /// Ảnh dịch vụ trên máy chủ là SVG (app không hiển thị SVG), nên chọn icon theo loại đồ.
   IconData get iconData {
-    final text = '$name $category ${icon ?? ''}'.toLowerCase();
-    if (text.contains('ủi') || text.contains('iron')) return Icons.iron;
-    if (text.contains('giày') || text.contains('sneaker')) {
-      return Icons.directions_walk;
-    }
-    if (text.contains('hấp') ||
-        text.contains('vest') ||
-        text.contains('suit')) {
-      return Icons.dry_cleaning;
-    }
-    if (text.contains('chăn') || text.contains('mền') || text.contains('rèm')) {
-      return Icons.bed_outlined;
-    }
-    return Icons.local_laundry_service;
+    final text = '$name $category'.toLowerCase();
+    bool has(List<String> words) => words.any(text.contains);
+    if (has(['giày', 'sneaker'])) return Icons.cleaning_services_outlined;
+    if (has(['gấu bông', 'thú bông'])) return Icons.pets_outlined;
+    if (has(['chăn', 'mền', 'rèm', 'ga '])) return Icons.bed_outlined;
+    if (has(['ủi', 'iron'])) return Icons.iron_outlined;
+    if (has(['vest', 'suit'])) return Icons.dry_cleaning_outlined;
+    if (has(['áo dài', 'đầm', 'len', 'lụa', 'hấp'])) return Icons.checkroom_outlined;
+    if (has(['hỏa tốc', 'nhanh', 'gấp'])) return Icons.bolt_outlined;
+    return Icons.local_laundry_service_outlined;
   }
 }

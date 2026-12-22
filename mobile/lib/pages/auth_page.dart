@@ -291,9 +291,9 @@ class _AuthPageState extends State<AuthPage> {
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
-                        if (value == null || !value.trim().contains('@')) {
-                          return 'Email chưa hợp lệ';
-                        }
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty) return 'Nhập email đã đăng ký.';
+                        if (!email.contains('@')) return 'Email chưa hợp lệ';
                         return null;
                       },
                     ),
