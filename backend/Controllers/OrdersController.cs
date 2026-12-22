@@ -86,6 +86,8 @@ public partial class OrdersController(AppDbContext db, IWebHostEnvironment env, 
     {
         var userId = User.Id();
         var me = (await db.Users.FindAsync(userId))!;
+        // Ghi chú ghép từ lý do của người dùng có thể dài hơn cột (300): cắt để thao tác vẫn lưu được.
+        if (note.Length > 300) note = note[..299] + "…";
         o.History.Add(new OrderHistory { Status = o.Status, Note = note, ChangedBy = me.FullName, ChangedByUserId = userId });
         // Luôn ghi lại dòng Order để RowVersion chặn hai người sửa cùng lúc.
         if (o.Id != 0) db.Entry(o).Property(x => x.Status).IsModified = true;

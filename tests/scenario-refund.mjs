@@ -15,7 +15,7 @@ await log('Done',j(`/orders/${o.id}/status`,{method:'POST',t:staff,body:{status:
 await log('Delivering',j(`/orders/${o.id}/status`,{method:'POST',t:staff,body:{status:'Delivering'}}))
 const done=await log('Thu tiền + hoàn thành',j(`/orders/${o.id}/complete-cash`,{method:'POST',t:staff,body:{amount:(await j('/orders/'+o.id,{t:staff}))[1].total}}))
 const s2=(await j('/admin/stats',{t:admin}))[1]
-await log('Hoàn 20.000',j(`/orders/${o.id}/refund`,{method:'POST',t:admin,body:{amount:20000,note:'Giặt chưa sạch'}}))
+await log('Hoàn 20.000',j(`/orders/${o.id}/refund`,{method:'POST',t:admin,body:{amount:20000,note:'Giặt chưa sạch. '.repeat(20).slice(0,300)}}))
 const s3=(await j('/admin/stats',{t:admin}))[1]
 await log('Hoàn vượt',j(`/orders/${o.id}/refund`,{method:'POST',t:admin,body:{amount:done?.total??60000,note:'Hoàn vượt'}}))
 console.log('doanh thu sau thu tiền: +',s2.revenue-s1.revenue,'| sau hoàn: ',s3.revenue-s2.revenue,'| refundTotal +',s3.refundTotal-s2.refundTotal)

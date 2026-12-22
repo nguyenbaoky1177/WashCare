@@ -138,7 +138,7 @@ public partial class OrdersController
         var note = sameAsOrdered
             ? $"Đã kiểm tra{countText}, đúng số lượng khách đặt. Tổng {o.Total:#,0}đ. Tiệm bắt đầu giặt"
             : $"{(weighing ? "Báo giá sau khi cân/đếm" : "Cập nhật số lượng")}{countText}{(changes.Count > 0 ? ": " + string.Join(", ", changes) : "")}. Tổng {o.Total:#,0}đ{(weighing ? ". Chờ khách xác nhận" : "")}";
-        await AddHistory(o, note.Length > 300 ? note[..300] : note);
+        await AddHistory(o, note);
         await db.SaveChangesAsync();
         return Ok(OrderViews.Detail(o));
     }

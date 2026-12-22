@@ -78,7 +78,7 @@ public partial class OrdersController
         o.ReviewNote = r.Note?.Trim() ?? "";
         o.ReviewedAt = DateTime.Now;
         var text = string.IsNullOrEmpty(o.ReviewNote) ? $"Khách đánh giá {r.Rating} sao" : $"Khách đánh giá {r.Rating} sao: {o.ReviewNote}";
-        await AddHistory(o, text.Length > 300 ? text[..300] : text);
+        await AddHistory(o, text);
         await db.SaveChangesAsync();
         return Ok(OrderViews.Detail(o));
     }
@@ -97,7 +97,7 @@ public partial class OrdersController
         o.ComplaintStatus = "Open";
         o.ComplaintAt = DateTime.Now;
         var text = $"Khách khiếu nại ({o.ComplaintType}): {o.ComplaintNote}";
-        await AddHistory(o, text.Length > 300 ? text[..300] : text);
+        await AddHistory(o, text);
         await Notify(o, OrderEvent.ComplaintOpened, o.ComplaintType);
         await db.SaveChangesAsync();
         return Ok(OrderViews.Detail(o));
@@ -116,7 +116,7 @@ public partial class OrdersController
         o.ComplaintResolvedAt = DateTime.Now;
         var comp = o.CompensationAmount > 0 ? $" (bồi hoàn {o.CompensationAmount:#,0}đ)" : "";
         var text = $"Tiệm đã xử lý khiếu nại{comp}: {o.ComplaintResolution}";
-        await AddHistory(o, text.Length > 300 ? text[..300] : text);
+        await AddHistory(o, text);
         await Notify(o, OrderEvent.ComplaintResolved, o.ComplaintResolution);
         await db.SaveChangesAsync();
         return Ok(OrderViews.Detail(o));
