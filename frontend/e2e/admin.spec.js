@@ -93,7 +93,7 @@ test('ADM-USR: tạo nhân viên, tìm kiếm, khóa tài khoản', async ({ pag
   await page.getByLabel('Tìm tài khoản').fill(email)
   const row = page.getByRole('row', { name: new RegExp(email) })
   await expect(row).toContainText('Hoạt động')
-  await page.getByRole('button', { name: 'Sửa Nhân viên E2E' }).first().click()
+  await row.getByRole('button', { name: 'Sửa Nhân viên E2E' }).click()
   await page.getByRole('dialog').getByRole('checkbox').uncheck()
   await page.getByRole('dialog').getByRole('button', { name: 'Lưu' }).click()
   await page.reload()
