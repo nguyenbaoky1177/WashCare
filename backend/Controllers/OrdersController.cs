@@ -260,11 +260,42 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         if (o.Id != 0) db.Entry(o).Property(x => x.Status).IsModified = true;
     }
 
+    /// <summary>Nhóm "việc cần làm" cho nhân viên / chủ tiệm (dùng cho bộ lọc nhanh và bảng điều khiển).</summary>
+    private static IQueryable<Order> Need(IQueryable<Order> q, string need, DateTime now) => need switch
+    {
+        "unassigned" => q.Where(o => o.AssignedStaffId == null && (o.Status == OrderStatus.Pending || o.Status == OrderStatus.Done || o.Status == OrderStatus.Returning)),
+        "overdue" => q.Where(o => (o.Status == OrderStatus.Pending && o.PickupAt < now)
+            || (o.Status == OrderStatus.Returning && (o.ReturnAt ?? o.DeliveryAt) < now)
+            || (o.Status != OrderStatus.Pending && o.Status != OrderStatus.Returning && o.Status != OrderStatus.Completed
+                && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned && o.DeliveryAt < now)),
+        "transfer" => q.Where(o => o.PaymentStatus == PaymentStatus.PendingConfirm),
+        "quote" => q.Where(o => o.Status == OrderStatus.Quoted),
+        "weigh" => q.Where(o => o.Status == OrderStatus.Received),
+        "complaint" => q.Where(o => o.ComplaintStatus == "Open"),
+        _ => q,
+    };
+
+    private static readonly string[] NeedKeys = ["unassigned", "overdue", "weigh", "quote", "transfer", "complaint"];
+
+    /// <summary>Số đơn trong từng nhóm việc cần làm.</summary>
+    [HttpGet("attention"), Authorize(Roles = "Staff,Admin")]
+    public async Task<Dictionary<string, int>> Attention()
+    {
+        var now = DateTime.Now;
+        var result = new Dictionary<string, int>();
+        foreach (var k in NeedKeys) result[k] = await Need(db.Orders.AsNoTracking(), k, now).CountAsync();
+        var me = User.Id();
+        result["mine"] = await db.Orders.CountAsync(o => o.AssignedStaffId == me && o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned);
+        return result;
+    }
+
     [HttpGet]
-    public async Task<object> List(OrderStatus? status, PaymentStatus? payment, string? q, int page = 1)
+    public async Task<object> List(OrderStatus? status, PaymentStatus? payment, string? q, string? need, int page = 1)
     {
         var query = db.Orders.AsNoTracking();
         if (!User.IsStaff()) { var id = User.Id(); query = query.Where(o => o.CustomerId == id); }
+        else if (need == "mine") { var me = User.Id(); query = query.Where(o => o.AssignedStaffId == me && o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned); }
+        else if (!string.IsNullOrEmpty(need)) query = Need(query, need, DateTime.Now);
         var counts = await query.GroupBy(o => o.Status).Select(g => new { g.Key, N = g.Count() }).ToListAsync();
         if (status != null) query = query.Where(o => o.Status == status);
         if (payment != null) query = query.Where(o => o.PaymentStatus == payment);
