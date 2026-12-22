@@ -21,13 +21,9 @@ public class User
     public bool IsActive { get; set; } = true;
     /// <summary>Tăng lên khi đổi mật khẩu để vô hiệu token cũ.</summary>
     public int TokenVersion { get; set; }
-    /// <summary>FCM device token cho Push Notification trên App Flutter.</summary>
-    [MaxLength(300)] public string DeviceToken { get; set; } = "";
     /// <summary>Mã OTP đặt lại mật khẩu (6 chữ số, hết hạn sau 15 phút).</summary>
     [MaxLength(10)] public string ResetCode { get; set; } = "";
     public DateTime? ResetCodeExpiresAt { get; set; }
-    /// <summary>ID mục lịch sử đơn mới nhất mà người dùng đã xem trên chuông thông báo.</summary>
-    public int LastSeenHistoryId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
@@ -76,6 +72,8 @@ public class Order
     public PaymentMethod PaymentMethod { get; set; }
     public PaymentStatus PaymentStatus { get; set; }
     public DateTime? PaidAt { get; set; }
+    /// <summary>Người xác nhận đã thu tiền (đối soát cuối ngày).</summary>
+    [MaxLength(100)] public string PaidByName { get; set; } = "";
     public decimal Subtotal { get; set; }
     public decimal ShippingFee { get; set; }
     /// <summary>Phí giao nhận và ngưỡng miễn phí tại thời điểm đặt đơn.</summary>
@@ -159,5 +157,71 @@ public class ShopSettings
     /// <summary>Ưu đãi khách thân thiết: cứ đủ N đơn hoàn thành được giảm tiền ở đơn tiếp theo.</summary>
     public int LoyaltyEveryOrders { get; set; } = 10;
     public decimal LoyaltyDiscountAmount { get; set; } = 15000;
+    /// <summary>Giờ nhận và giao đồ (giờ tiệm).</summary>
+    public int OpenHour { get; set; } = 7;
+    public int CloseHour { get; set; } = 21;
     [MaxLength(500)] public string CompensationPolicy { get; set; } = "Tiệm cam kết kiểm đếm kỹ và bồi hoàn đến 100% giá trị đơn hoặc thỏa thuận đền bù khi xảy ra thiếu đồ, hư hại do lỗi quy trình giặt ủi.";
+}
+
+/// <summary>Sổ địa chỉ theo tài khoản (đơn hàng chép lại địa chỉ nên sửa sổ không đổi đơn cũ).</summary>
+public class Address
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    [MaxLength(50)] public string Label { get; set; } = "";
+    [MaxLength(100)] public string RecipientName { get; set; } = "";
+    [MaxLength(15)] public string Phone { get; set; } = "";
+    [MaxLength(250)] public string FullAddress { get; set; } = "";
+    public bool IsDefault { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+public enum NotificationPriority { Info, Important, Action }
+public enum PushState { Pending, Sent, Failed, Skipped }
+
+/// <summary>
+/// Thông báo trong app, đồng thời là outbox: ghi cùng transaction với thay đổi nghiệp vụ,
+/// NotificationDispatcher gửi push/realtime sau đó và thử lại khi lỗi.
+/// </summary>
+public class Notification
+{
+    public long Id { get; set; }
+    public int UserId { get; set; }
+    [MaxLength(40)] public string Type { get; set; } = "";
+    [MaxLength(120)] public string Title { get; set; } = "";
+    [MaxLength(300)] public string Body { get; set; } = "";
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+    public NotificationPriority Priority { get; set; }
+    /// <summary>Chống gửi trùng (nhắc việc định kỳ); null = không cần.</summary>
+    [MaxLength(80)] public string? DedupKey { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? ReadAt { get; set; }
+    public PushState PushState { get; set; }
+    public int PushAttempts { get; set; }
+    public DateTime NextAttemptAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Token FCM của từng thiết bị; một token chỉ thuộc một tài khoản tại một thời điểm.</summary>
+public class DeviceToken
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    [MaxLength(300)] public string Token { get; set; } = "";
+    [MaxLength(20)] public string Platform { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Nhật ký thao tác quản trị (không ghi mật khẩu, OTP, token).</summary>
+public class AuditLog
+{
+    public long Id { get; set; }
+    public DateTime At { get; set; } = DateTime.Now;
+    public int? UserId { get; set; }
+    [MaxLength(100)] public string UserName { get; set; } = "";
+    [MaxLength(50)] public string Action { get; set; } = "";
+    [MaxLength(30)] public string Entity { get; set; } = "";
+    [MaxLength(30)] public string EntityId { get; set; } = "";
+    [MaxLength(500)] public string Detail { get; set; } = "";
 }

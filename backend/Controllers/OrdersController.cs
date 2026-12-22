@@ -125,15 +125,17 @@ public class BatchStatusRequest
     [StringLength(250)] public string? Note { get; set; }
 }
 
-public class MarkSeenRequest
+public class PickupRequest
 {
-    public int LastHistoryId { get; set; }
+    public DateTime PickupAt { get; set; }
+    /// <summary>Bỏ trống: giờ giao dời theo cùng khoảng với giờ lấy.</summary>
+    public DateTime? DeliveryAt { get; set; }
 }
 
 [Route("api/orders"), Authorize]
-public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBase
+public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier notifier) : ApiBase
 {
-    private const int OpenHour = 7, CloseHour = 21, PageSize = 15;
+    private const int PageSize = 15;
     private const string ScalePhotoNote = "Thêm ảnh cân đồ", DeliveryFailedNote = "Giao không thành công";
 
     /// <summary>Ghi chú mặc định để thông báo cho khách luôn rõ ràng.</summary>
@@ -148,8 +150,39 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         _ => "",
     };
 
-    private static bool InOpenHours(DateTime t) =>
-        t.Hour >= OpenHour && (t.Hour < CloseHour || (t.Hour == CloseHour && t.Minute == 0 && t.Second == 0));
+    private ShopSettings? shop;
+    private async Task<ShopSettings> Shop() => shop ??= await db.Settings.SingleAsync();
+
+    /// <summary>Trả về lỗi nếu thời điểm nằm ngoài giờ nhận/giao đồ của tiệm.</summary>
+    private async Task<string?> CheckHours(DateTime t, string what = "Tiệm thu gom và giao đồ")
+    {
+        var s = await Shop();
+        var ok = t.Hour >= s.OpenHour && (t.Hour < s.CloseHour || (t.Hour == s.CloseHour && t.Minute == 0 && t.Second == 0));
+        return ok ? null : $"{what} từ {s.OpenHour}:00 đến {s.CloseHour}:00.";
+    }
+
+    /// <summary>Giờ xử lý lâu nhất trong các dịch vụ của đơn.</summary>
+    private async Task<int> ProcessingHours(Order o)
+    {
+        var ids = o.Items.Select(i => i.ServiceId).ToList();
+        return await db.Services.Where(s => ids.Contains(s.Id)).MaxAsync(s => (int?)s.EstimatedHours) ?? 0;
+    }
+
+    private Task Notify(Order o, OrderEvent e, string? detail = null) => notifier.Order(o, e, User.Id(), detail);
+
+    /// <summary>Sự kiện thông báo tương ứng với một bước chuyển trạng thái thông thường.</summary>
+    private OrderEvent? EventFor(OrderStatus from, OrderStatus to) => to switch
+    {
+        OrderStatus.Received => OrderEvent.PickedUp,
+        OrderStatus.Washing => OrderEvent.Washing,
+        OrderStatus.Done => from == OrderStatus.Delivering ? OrderEvent.DeliveryFailed : OrderEvent.Done,
+        OrderStatus.Delivering => OrderEvent.Delivering,
+        OrderStatus.Completed => OrderEvent.Completed,
+        OrderStatus.Cancelled => User.IsStaff() ? OrderEvent.CancelledByShop : OrderEvent.CancelledByCustomer,
+        OrderStatus.Returning => OrderEvent.Returning,
+        OrderStatus.Returned => OrderEvent.Returned,
+        _ => null,
+    };
 
     private static bool IsOverdue(Order o)
     {
@@ -282,50 +315,6 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         });
     }
 
-    /// <summary>Thông báo cho khách: những thay đổi trên đơn của mình do tiệm thực hiện; trả kèm mốc đã xem từ DB.</summary>
-    [HttpGet("updates")]
-    public async Task<object> Updates()
-    {
-        var id = User.Id();
-        var user = (await db.Users.AsNoTracking().FirstAsync(u => u.Id == id));
-        if (User.IsStaff())
-        {
-            // Nhân viên: việc khách vừa làm (đặt đơn, xác nhận giá, báo chuyển khoản, đổi giờ giao, hủy).
-            var customers = db.Users.Where(u => u.Role == Role.Customer).Select(u => u.Id);
-            var acts = await db.OrderHistories.AsNoTracking().Where(h => h.ChangedByUserId != null && customers.Contains(h.ChangedByUserId.Value))
-                .OrderByDescending(h => h.Id).Take(15).Select(h => new { h.Id, h.OrderId, h.Status, h.Note, h.ChangedBy, h.At }).ToListAsync();
-            return new
-            {
-                lastSeenHistoryId = user.LastSeenHistoryId,
-                items = acts.Select(h => new { h.Id, h.OrderId, Code = $"GU{h.OrderId:D5}", h.Status, h.Note, h.ChangedBy, h.At }),
-            };
-        }
-        var me = user.FullName;
-        var rows = await db.Orders.AsNoTracking().Where(o => o.CustomerId == id)
-            .SelectMany(o => o.History, (o, h) => new { h.Id, h.OrderId, h.Status, h.Note, h.ChangedBy, h.ChangedByUserId, h.At })
-            .Where(h => (h.ChangedByUserId != null ? h.ChangedByUserId != id : h.ChangedBy != me) && h.Note != ScalePhotoNote)
-            .OrderByDescending(h => h.Id).Take(15).ToListAsync();
-        return new
-        {
-            lastSeenHistoryId = user.LastSeenHistoryId,
-            items = rows.Select(h => new { h.Id, h.OrderId, Code = $"GU{h.OrderId:D5}", h.Status, h.Note, h.At }),
-        };
-    }
-
-    /// <summary>Lưu mốc đã đọc thông báo vào DB để đồng bộ đa thiết bị.</summary>
-    [HttpPost("updates/seen")]
-    public async Task<IActionResult> MarkSeen(MarkSeenRequest r)
-    {
-        if (r.LastHistoryId < 0) return Fail("Mốc thông báo không hợp lệ.");
-        var user = (await db.Users.FindAsync(User.Id()))!;
-        if (r.LastHistoryId > user.LastSeenHistoryId)
-        {
-            user.LastSeenHistoryId = r.LastHistoryId;
-            await db.SaveChangesAsync();
-        }
-        return Ok(new { lastSeenHistoryId = user.LastSeenHistoryId });
-    }
-
     /// <summary>Xem ảnh riêng tư của đơn hàng (ảnh cân / ảnh bàn giao), kiểm tra quyền theo chủ đơn hoặc nhân viên.</summary>
     [HttpGet("{id:int}/photo/{kind}")]
     public async Task<IActionResult> GetPhoto(int id, string kind)
@@ -363,8 +352,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         // Nhân viên cần thời gian di chuyển đến lấy đồ.
         if (r.PickupAt < now.AddHours(1)) return Fail("Giờ thu gom phải sau hiện tại ít nhất 1 giờ.");
         if (r.PickupAt > now.AddDays(30)) return Fail("Chỉ đặt lịch trước tối đa 30 ngày.");
-        if (!InOpenHours(r.PickupAt) || !InOpenHours(r.DeliveryAt))
-            return Fail($"Tiệm thu gom và giao đồ từ {OpenHour}:00 đến {CloseHour}:00.");
+        if ((await CheckHours(r.PickupAt) ?? await CheckHours(r.DeliveryAt)) is { } hourError) return Fail(hourError);
         if (r.Items.Select(i => i.ServiceId).Distinct().Count() != r.Items.Count) return Fail("Dịch vụ bị trùng trong đơn.");
 
         var ids = r.Items.Select(i => i.ServiceId).ToList();
@@ -388,7 +376,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
             if (Pricing.CheckQuantity(s.Unit, item.Quantity) is { } error) return Fail($"{s.Name}: {error}");
             order.Items.Add(new OrderItem { ServiceId = s.Id, ServiceName = s.Name, Unit = s.Unit, UnitPrice = s.Price, Quantity = item.Quantity, EstimatedQuantity = item.Quantity });
         }
-        var settings = await db.Settings.SingleAsync();
+        var settings = await Shop();
         (order.AppliedShippingFee, order.AppliedFreeShipFrom) = (settings.ShippingFee, settings.FreeShipFrom);
         // Áp dụng ưu đãi khách hàng thân thiết nếu đã đạt mốc đơn hoàn thành.
         if (settings.LoyaltyEveryOrders > 0 && settings.LoyaltyDiscountAmount > 0)
@@ -417,6 +405,9 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
             if (existing is null) throw;
             return Ok(Detail(existing));
         }
+        // Báo tiệm sau khi đơn đã có mã; lỗi ở bước này không làm hỏng đơn đã đặt.
+        try { await Notify(order, OrderEvent.Placed); await db.SaveChangesAsync(); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
         return Ok(Detail(order));
     }
 
@@ -456,8 +447,10 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
                 return Fail($"{o.Code}: Đơn đang giao, hãy dùng \"Giao không thành công\" để ghi lý do.");
             if (OrderFlow.CheckTransition(o, r.Status) is { } err)
                 return Fail($"{o.Code}: {err}");
+            var from = o.Status;
             o.Status = r.Status;
             await AddHistory(o, string.IsNullOrWhiteSpace(r.Note) ? DefaultNote(r.Status) : r.Note.Trim());
+            if (EventFor(from, r.Status) is { } e) await Notify(o, e);
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -492,11 +485,15 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         var phone = User.IsStaff() ? " (qua điện thoại)" : "";
         var why = string.IsNullOrWhiteSpace(r.Note) ? "" : $": {r.Note.Trim()}";
         if (r.Approve)
+        {
+            await Notify(o, OrderEvent.QuoteApproved);
             return await ChangeStatus(o, OrderStatus.Washing, $"Khách đồng ý báo giá {o.Total:#,0}đ{phone}. Tiệm bắt đầu giặt");
+        }
         var when = r.ReturnAt ?? DateTime.Now.AddHours(1);
         if (when < DateTime.Now.AddMinutes(15) || when > DateTime.Now.AddDays(14))
             return Fail("Thời gian trả lại đồ phải từ 15 phút tới 14 ngày tới.");
         o.ReturnAt = when;
+        await Notify(o, OrderEvent.QuoteRejected, $"Hẹn trả lúc {Notifier.Fmt(when)}{why}");
         return await ChangeStatus(o, OrderStatus.Returning, $"Khách không đồng ý báo giá{phone}{why}. Dự kiến trả lại đồ lúc {when:HH:mm dd/MM/yyyy}");
     }
 
@@ -513,6 +510,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         ApplyRowVersion(o);
         o.ReturnAt = r.ReturnAt;
         await AddHistory(o, $"Hẹn trả lại đồ lúc {r.ReturnAt:HH:mm dd/MM/yyyy}");
+        await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Trả lại đồ lúc {Notifier.Fmt(r.ReturnAt)}.");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -540,17 +538,43 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         if (o.Status != OrderStatus.Done)
         {
             // Chưa giặt xong: phải đủ thời gian xử lý kể từ lúc bắt đầu giặt (hoặc từ bây giờ nếu chưa giặt).
-            var ids = o.Items.Select(i => i.ServiceId).ToList();
-            var hours = await db.Services.Where(s => ids.Contains(s.Id)).MaxAsync(s => (int?)s.EstimatedHours) ?? 0;
+            var hours = await ProcessingHours(o);
             var start = o.Status == OrderStatus.Washing ? o.History.Where(h => h.Status == OrderStatus.Washing).Min(h => (DateTime?)h.At) ?? now : now;
             var earliest = start.AddHours(hours);
             if (r.DeliveryAt < earliest) return Fail($"Đồ cần khoảng {hours} giờ để xử lý, hãy chọn giờ giao từ {earliest:HH:mm dd/MM} trở đi.");
         }
         if (r.DeliveryAt > now.AddDays(30)) return Fail("Giờ giao không quá 30 ngày tới.");
-        if (!InOpenHours(r.DeliveryAt)) return Fail($"Tiệm giao đồ từ {OpenHour}:00 đến {CloseHour}:00.");
+        if (await CheckHours(r.DeliveryAt, "Tiệm giao đồ") is { } hourError) return Fail(hourError);
         ApplyRowVersion(o);
         o.DeliveryAt = r.DeliveryAt;
         await AddHistory(o, $"Hẹn giao lúc {r.DeliveryAt:HH:mm dd/MM/yyyy}");
+        await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Giao đồ lúc {Notifier.Fmt(r.DeliveryAt)}.");
+        await db.SaveChangesAsync();
+        return Ok(Detail(o));
+    }
+
+    /// <summary>Đổi giờ lấy đồ khi tiệm chưa lấy (khách tự đổi hoặc nhân viên đổi sau khi gọi khách); kiểm tra lại giờ giao.</summary>
+    [HttpPut("{id:int}/pickup")]
+    public async Task<IActionResult> ReschedulePickup(int id, PickupRequest r)
+    {
+        var o = await Find(id);
+        if (o is null) return Missing();
+        if (o.Status != OrderStatus.Pending) return Fail("Tiệm đã lấy đồ, không thể đổi giờ lấy nữa.");
+        var now = DateTime.Now;
+        if (r.PickupAt < now.AddHours(1)) return Fail("Giờ thu gom phải sau hiện tại ít nhất 1 giờ.");
+        if (r.PickupAt > now.AddDays(30)) return Fail("Chỉ đặt lịch trước tối đa 30 ngày.");
+        var delivery = r.DeliveryAt ?? o.DeliveryAt.Add(r.PickupAt - o.PickupAt);
+        if (await CheckHours(r.PickupAt) is { } e1) return Fail(e1);
+        var hours = await ProcessingHours(o);
+        if (delivery < r.PickupAt.AddHours(hours))
+            return Fail($"Các dịch vụ cần ít nhất {hours} giờ, hãy chọn giờ giao từ {r.PickupAt.AddHours(hours):HH:mm dd/MM} trở đi.");
+        if (delivery > r.PickupAt.AddDays(30)) return Fail("Giờ giao không quá 30 ngày sau giờ thu gom.");
+        if (await CheckHours(delivery) is { } e2) return Fail(r.DeliveryAt is null ? $"Giờ giao dời theo sẽ là {delivery:HH:mm dd/MM}, ngoài giờ tiệm. Hãy chọn giờ giao khác." : e2);
+        ApplyRowVersion(o);
+        (o.PickupAt, o.DeliveryAt) = (r.PickupAt, delivery);
+        var text = $"Đổi lịch: lấy đồ {r.PickupAt:HH:mm dd/MM/yyyy}, giao {delivery:HH:mm dd/MM/yyyy}";
+        await AddHistory(o, text);
+        await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Lấy đồ {Notifier.Fmt(r.PickupAt)}, giao {Notifier.Fmt(delivery)}.");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -559,8 +583,11 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
     {
         if (OrderFlow.CheckTransition(o, to) is { } error) return Fail(error);
         ApplyRowVersion(o);
+        var from = o.Status;
         o.Status = to;
-        await AddHistory(o, string.IsNullOrWhiteSpace(note) ? DefaultNote(to) : note.Trim());
+        var text = string.IsNullOrWhiteSpace(note) ? DefaultNote(to) : note.Trim();
+        await AddHistory(o, text);
+        if (EventFor(from, to) is { } e) await Notify(o, e, text);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -589,11 +616,13 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
             item.Quantity = r.Quantity;
         }
         if (itemCount != null) o.ItemCount = itemCount;
-        var settings = await db.Settings.SingleAsync();
+        var settings = await Shop();
         Pricing.Apply(o, o.AppliedShippingFee ?? settings.ShippingFee, o.AppliedFreeShipFrom ?? settings.FreeShipFrom);
         // Không có dịch vụ theo kg và đếm đúng như khách đặt: giá không đổi so với lúc khách đặt nên giặt luôn.
         var sameAsOrdered = o.Status == OrderStatus.Received && o.Items.All(i => i.Unit != "kg" && i.Quantity == i.EstimatedQuantity);
+        var wasQuoted = o.Status == OrderStatus.Quoted;
         if (weighing) (o.WeighedAt, o.Status) = (DateTime.Now, sameAsOrdered ? OrderStatus.Washing : OrderStatus.Quoted);
+        if (weighing) await Notify(o, sameAsOrdered ? OrderEvent.Washing : wasQuoted ? OrderEvent.QuoteUpdated : OrderEvent.Quoted);
         if (weighing && !string.IsNullOrEmpty(inspection)) await AddHistory(o, $"Kiểm tra đồ: {inspection}");
         var countText = itemCount != null ? $" ({itemCount} món)" : "";
         var note = sameAsOrdered
@@ -641,14 +670,29 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
 
     /// <summary>Nhân viên nhận phụ trách chuyến (hoặc bỏ nhận) để tránh 2 shipper cùng đi 1 đơn.</summary>
     [HttpPost("{id:int}/assign"), Authorize(Roles = "Staff,Admin")]
-    public async Task<IActionResult> Assign(int id, [FromQuery] bool unassign = false)
+    public async Task<IActionResult> Assign(int id, [FromQuery] bool unassign = false, [FromQuery] int? staffId = null)
     {
         var o = await Find(id);
         if (o is null) return Missing();
+        if (o.Status is OrderStatus.Completed or OrderStatus.Cancelled or OrderStatus.Returned) return Fail("Đơn đã đóng, không cần phân công.");
         ApplyRowVersion(o);
         var userId = User.Id();
         var isAdmin = User.IsInRole(nameof(Role.Admin));
         var me = (await db.Users.FindAsync(userId))!;
+        if (staffId is { } target && target != userId && !unassign)
+        {
+            // Admin phân công cho nhân viên khác.
+            if (!isAdmin) return Forbid();
+            var staff = await db.Users.FirstOrDefaultAsync(u => u.Id == target && u.IsActive && (u.Role == Role.Staff || u.Role == Role.Admin));
+            if (staff is null) return Fail("Nhân viên không tồn tại hoặc đã bị khóa.");
+            var prev = o.AssignedStaffName;
+            (o.AssignedStaffId, o.AssignedStaffName) = (staff.Id, staff.FullName);
+            await AddHistory(o, $"{me.FullName} phân công {staff.FullName} phụ trách chuyến{(prev != "" && prev != staff.FullName ? $" (thay {prev})" : "")}");
+            await Notify(o, OrderEvent.Assigned);
+            db.Audit(User, me.FullName, "order.assign", "Order", o.Code, $"{prev} → {staff.FullName}");
+            await db.SaveChangesAsync();
+            return Ok(Detail(o));
+        }
         if (unassign)
         {
             if (o.AssignedStaffId != userId && !isAdmin)
@@ -680,6 +724,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         if (o.PaymentStatus != PaymentStatus.Unpaid) return Fail("Đơn đã được báo thanh toán.");
         (o.PaymentMethod, o.PaymentStatus) = (PaymentMethod.Transfer, PaymentStatus.PendingConfirm);
         await AddHistory(o, "Khách báo đã chuyển khoản");
+        await Notify(o, OrderEvent.TransferReported);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -697,6 +742,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         await AddHistory(o, r.Status == PaymentStatus.Paid
             ? $"Đã thu {o.Total:#,0}đ ({(r.Method == PaymentMethod.Cash ? "tiền mặt" : "chuyển khoản")})"
             : "Chưa nhận được tiền chuyển khoản");
+        await Notify(o, r.Status == PaymentStatus.Paid ? OrderEvent.PaymentConfirmed : OrderEvent.TransferRejected);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -717,6 +763,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         if (OrderFlow.CheckTransition(o, OrderStatus.Completed) is { } stErr) return Fail(stErr);
         o.Status = OrderStatus.Completed;
         await AddHistory(o, $"Đã giao đồ & thu {o.Total:#,0}đ (tiền mặt)");
+        await Notify(o, OrderEvent.Completed);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -752,6 +799,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         o.ComplaintAt = DateTime.Now;
         var text = $"Khách khiếu nại ({o.ComplaintType}): {o.ComplaintNote}";
         await AddHistory(o, text.Length > 300 ? text[..300] : text);
+        await Notify(o, OrderEvent.ComplaintOpened, o.ComplaintType);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -770,6 +818,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         var comp = o.CompensationAmount > 0 ? $" (bồi hoàn {o.CompensationAmount:#,0}đ)" : "";
         var text = $"Tiệm đã xử lý khiếu nại{comp}: {o.ComplaintResolution}";
         await AddHistory(o, text.Length > 300 ? text[..300] : text);
+        await Notify(o, OrderEvent.ComplaintResolved, o.ComplaintResolution);
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -781,7 +830,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         var now = DateTime.Now;
         if (r.DeliveryAt < now.AddHours(1)) return Fail("Giờ hẹn trả phải sau hiện tại ít nhất 1 giờ.");
         if (r.DeliveryAt > now.AddDays(30)) return Fail("Giờ hẹn trả không quá 30 ngày tới.");
-        if (!InOpenHours(r.DeliveryAt)) return Fail($"Tiệm mở cửa từ {OpenHour}:00 đến {CloseHour}:00.");
+        if (await CheckHours(r.DeliveryAt, "Tiệm mở cửa") is { } hourError) return Fail(hourError);
         if (r.Items.Select(i => i.ServiceId).Distinct().Count() != r.Items.Count) return Fail("Dịch vụ bị trùng trong đơn.");
 
         var ids = r.Items.Select(i => i.ServiceId).ToList();
@@ -851,13 +900,14 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         if (r.NextAt is { } next)
         {
             if (next < DateTime.Now.AddMinutes(30) || next > DateTime.Now.AddDays(30)) return Fail("Giờ lấy lại phải từ 30 phút đến 30 ngày tới.");
-            if (!InOpenHours(next)) return Fail($"Tiệm thu gom từ {OpenHour}:00 đến {CloseHour}:00.");
+            if (await CheckHours(next, "Tiệm thu gom") is { } hourError) return Fail(hourError);
             var diff = next - o.PickupAt;
             o.PickupAt = next;
             if (diff > TimeSpan.Zero && o.DeliveryAt < next.AddHours(6)) o.DeliveryAt = o.DeliveryAt.Add(diff);
         }
         var sched = r.NextAt is { } t ? $" · Hẹn lấy lại lúc {t:HH:mm dd/MM/yyyy}" : "";
         await AddHistory(o, $"Chưa lấy được đồ (lần {o.PickupFailCount}): {r.Note.Trim()}{sched}");
+        await Notify(o, OrderEvent.PickupFailed, $"{r.Note.Trim()}{sched}. Vui lòng gọi tiệm nếu cần đổi lịch.");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -877,6 +927,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         }
         var sched = r.NextAt is { } t ? $" · Hẹn trả lại lúc {t:HH:mm dd/MM/yyyy}" : "";
         await AddHistory(o, $"Chưa trả được đồ: {r.Note.Trim()}{sched}");
+        await Notify(o, OrderEvent.ShopRescheduled, $"Chưa trả được đồ: {r.Note.Trim()}{sched}");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -907,6 +958,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         }
         if (notes.Count == 0) return Fail("Không có thay đổi nào cần hoàn tác.");
         await AddHistory(o, $"[Admin hoàn tác] {string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
+        db.Audit(User, o.History[^1].ChangedBy, "order.override", "Order", o.Code, $"{string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
@@ -925,6 +977,8 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         o.RefundNote = r.Note.Trim();
         o.RefundedAt = DateTime.Now;
         await AddHistory(o, $"[Hoàn tiền] Hoàn {amount:#,0}đ cho khách. Lý do: {o.RefundNote}");
+        await Notify(o, OrderEvent.Refunded, $"Hoàn {amount:#,0}đ. {o.RefundNote}");
+        db.Audit(User, o.History[^1].ChangedBy, "order.refund", "Order", o.Code, $"Hoàn {amount:#,0}đ. Lý do: {o.RefundNote}");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }

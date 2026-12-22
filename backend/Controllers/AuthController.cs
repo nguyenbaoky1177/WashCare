@@ -41,11 +41,6 @@ public class ChangePasswordRequest
     [Required, StringLength(100, MinimumLength = 6, ErrorMessage = Rules.PasswordError)] public string NewPassword { get; set; } = "";
 }
 
-public class DeviceTokenRequest
-{
-    [StringLength(300)] public string Token { get; set; } = "";
-}
-
 public class ForgotPasswordRequest
 {
     [Required(ErrorMessage = "Nhập email."), EmailAddress(ErrorMessage = "Email không hợp lệ.")] public string Email { get; set; } = "";
@@ -136,32 +131,41 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
         return Ok(Session(user));
     }
 
-    /// <summary>Đăng ký hoặc xóa FCM device token cho Push Notification trên App Flutter.</summary>
-    [HttpPost("device-token"), Authorize]
-    public async Task<IActionResult> SaveDeviceToken(DeviceTokenRequest r)
-    {
-        var user = (await db.Users.FindAsync(User.Id()))!;
-        user.DeviceToken = r.Token?.Trim() ?? "";
-        await db.SaveChangesAsync();
-        return Ok(new { ok = true });
-    }
-
-    /// <summary>Tạo mã OTP 6 chữ số đặt lại mật khẩu (hết hạn sau 15 phút).</summary>
+    /// <summary>
+    /// Tạo mã OTP 6 chữ số (hết hạn sau 15 phút) và gửi qua email. Chỉ môi trường Development
+    /// chưa cấu hình SMTP mới trả mã về client để demo; production không bao giờ trả mã.
+    /// </summary>
     [HttpPost("forgot-password"), EnableRateLimiting("auth")]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest r, [FromServices] IWebHostEnvironment env)
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest r, [FromServices] IWebHostEnvironment env,
+        [FromServices] EmailSender mail, [FromServices] ILogger<AuthController> log)
     {
+        const string generic = "Nếu email tồn tại trong hệ thống, mã OTP đã được gửi tới email đó (hiệu lực 15 phút).";
+        var demo = env.IsDevelopment() && !mail.Enabled;
+        if (!mail.Enabled && !demo)
+            return StatusCode(503, new { message = "Tiệm chưa cấu hình gửi email. Vui lòng liên hệ tiệm để được cấp lại mật khẩu." });
         var email = r.Email.Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
-        if (user is null) return Ok(new { message = "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được tạo (hiệu lực 15 phút)." });
+        if (user is null) return Ok(new { message = generic });
+        // Chống spam: mỗi phút chỉ gửi một mã (trả cùng thông báo để không lộ email có tồn tại).
+        if (user.ResetCodeExpiresAt is { } exp && exp > DateTime.Now.AddMinutes(14)) return Ok(new { message = generic });
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         user.ResetCode = code;
         user.ResetCodeExpiresAt = DateTime.Now.AddMinutes(15);
         await db.SaveChangesAsync();
-        return Ok(new
+        if (demo) return Ok(new { message = "Đã tạo mã OTP (môi trường demo, chưa cấu hình email).", demoCode = code });
+        try
         {
-            message = "Đã tạo mã OTP đặt lại mật khẩu (hiệu lực 15 phút).",
-            demoCode = env.IsDevelopment() ? code : null,
-        });
+            await mail.Send(user.Email, "Mã đặt lại mật khẩu WashCare",
+                $"Mã đặt lại mật khẩu của bạn là: {code}\n\nMã có hiệu lực 15 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.");
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Gửi email OTP thất bại cho user {UserId}", user.Id);
+            (user.ResetCode, user.ResetCodeExpiresAt) = ("", null);
+            await db.SaveChangesAsync();
+            return StatusCode(503, new { message = "Không gửi được email lúc này, vui lòng thử lại sau ít phút." });
+        }
+        return Ok(new { message = generic });
     }
 
     /// <summary>Đặt lại mật khẩu bằng mã OTP 6 chữ số.</summary>

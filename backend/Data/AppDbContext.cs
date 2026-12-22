@@ -10,6 +10,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderHistory> OrderHistories => Set<OrderHistory>();
     public DbSet<ShopSettings> Settings => Set<ShopSettings>();
+    public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -27,5 +31,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Order>().HasIndex(o => new { o.CustomerId, o.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
         b.Entity<OrderItem>().HasOne(i => i.Service).WithMany().HasForeignKey(i => i.ServiceId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<ShopSettings>().Property(s => s.Id).ValueGeneratedNever();
+        b.Entity<Address>().HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Address>().HasIndex(a => a.UserId);
+        b.Entity<Notification>().HasOne<User>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Notification>().HasOne(n => n.Order).WithMany().HasForeignKey(n => n.OrderId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<Notification>().HasIndex(n => new { n.UserId, n.Id });
+        b.Entity<Notification>().HasIndex(n => new { n.PushState, n.NextAttemptAt });
+        b.Entity<Notification>().HasIndex(n => new { n.UserId, n.DedupKey }).IsUnique().HasFilter("[DedupKey] IS NOT NULL");
+        b.Entity<DeviceToken>().HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<DeviceToken>().HasIndex(d => d.Token).IsUnique();
+        b.Entity<AuditLog>().HasIndex(a => a.At);
     }
 }

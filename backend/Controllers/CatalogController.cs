@@ -46,6 +46,8 @@ public class SettingsRequest
     [Range(0, 100, ErrorMessage = "Số đơn ưu đãi từ 0 đến 100.")] public int LoyaltyEveryOrders { get; set; } = 10;
     [Range(0, 1_000_000, ErrorMessage = "Mức giảm giá từ 0 đến 1.000.000đ.")] public decimal LoyaltyDiscountAmount { get; set; } = 15000;
     [StringLength(500)] public string? CompensationPolicy { get; set; }
+    [Range(0, 23, ErrorMessage = "Giờ mở cửa từ 0 đến 23.")] public int OpenHour { get; set; } = 7;
+    [Range(1, 24, ErrorMessage = "Giờ đóng cửa từ 1 đến 24.")] public int CloseHour { get; set; } = 21;
 }
 
 public class SuggestRequest
@@ -81,6 +83,7 @@ public class CatalogController(AppDbContext db) : ApiBase
         var s = new Service();
         r.CopyTo(s);
         db.Services.Add(s);
+        db.Audit(User, await MyName(), "service.create", "Service", s.Name, $"{s.Price:#,0}đ/{s.Unit}");
         await db.SaveChangesAsync();
         return s;
     }
@@ -91,7 +94,9 @@ public class CatalogController(AppDbContext db) : ApiBase
         var s = await db.Services.FindAsync(id);
         if (s is null) return NotFound();
         var oldImg = s.ImageUrl;
+        var (oldPrice, oldActive) = (s.Price, s.IsActive);
         r.CopyTo(s);
+        db.Audit(User, await MyName(), "service.update", "Service", id, $"{s.Name}: giá {oldPrice:#,0} → {s.Price:#,0}đ{(oldActive != s.IsActive ? (s.IsActive ? "; mở lại" : "; ngừng cung cấp") : "")}");
         await db.SaveChangesAsync();
         if (!string.IsNullOrEmpty(oldImg) && oldImg != s.ImageUrl) Uploads.DeleteIfUploaded(oldImg, env.ContentRootPath);
         return s;
@@ -106,6 +111,7 @@ public class CatalogController(AppDbContext db) : ApiBase
         var oldImg = s.ImageUrl;
         var used = await db.OrderItems.AnyAsync(i => i.ServiceId == id);
         if (used) s.IsActive = false; else db.Services.Remove(s);
+        db.Audit(User, await MyName(), used ? "service.deactivate" : "service.delete", "Service", id, s.Name);
         await db.SaveChangesAsync();
         if (!used) Uploads.DeleteIfUploaded(oldImg, env.ContentRootPath);
         return Ok(new { message = used ? "Dịch vụ đã có đơn hàng nên được chuyển sang ngừng cung cấp." : "Đã xóa dịch vụ." });
@@ -115,18 +121,24 @@ public class CatalogController(AppDbContext db) : ApiBase
     public Task<ShopSettings> Settings() => db.Settings.AsNoTracking().SingleAsync();
 
     [HttpPut("settings"), Authorize(Roles = "Admin")]
-    public async Task<ShopSettings> UpdateSettings(SettingsRequest r)
+    public async Task<ActionResult<ShopSettings>> UpdateSettings(SettingsRequest r)
     {
+        if (r.OpenHour >= r.CloseHour) return Fail("Giờ đóng cửa phải sau giờ mở cửa.");
         var s = await db.Settings.SingleAsync();
+        (s.OpenHour, s.CloseHour) = (r.OpenHour, r.CloseHour);
         (s.ShopName, s.ShopPhone, s.ShopAddress) = (r.ShopName.Trim(), r.ShopPhone?.Trim() ?? "", r.ShopAddress?.Trim() ?? "");
         (s.ShippingFee, s.FreeShipFrom) = (Math.Round(r.ShippingFee), Math.Round(r.FreeShipFrom));
         (s.BankCode, s.BankAccountNo, s.BankAccountName, s.MomoPhone) =
             (r.BankCode ?? "", r.BankAccountNo ?? "", r.BankAccountName?.Trim() ?? "", r.MomoPhone ?? "");
         (s.LoyaltyEveryOrders, s.LoyaltyDiscountAmount, s.CompensationPolicy) =
             (r.LoyaltyEveryOrders, Math.Round(r.LoyaltyDiscountAmount), r.CompensationPolicy?.Trim() ?? "");
+        db.Audit(User, await MyName(), "settings.update", "Settings", 1,
+            $"Phí giao {s.ShippingFee:#,0}đ, miễn phí từ {s.FreeShipFrom:#,0}đ, giờ {s.OpenHour}h-{s.CloseHour}h");
         await db.SaveChangesAsync();
         return s;
     }
+
+    private async Task<string> MyName() => (await db.Users.FindAsync(User.Id()))!.FullName;
 
     [HttpPost("suggest"), EnableRateLimiting("ai")]
     public async Task<SuggestResult> Suggest(SuggestRequest r, [FromServices] SuggestService suggest, CancellationToken ct) =>

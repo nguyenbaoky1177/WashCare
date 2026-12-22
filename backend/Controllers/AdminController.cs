@@ -21,7 +21,7 @@ public class UpdateUserRequest
 }
 
 [Route("api/admin"), Authorize(Roles = "Admin")]
-public class AdminController(AppDbContext db, IPasswordHasher<User> hasher) : ApiBase
+public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Notifier notifier) : ApiBase
 {
     [HttpGet("users")]
     public async Task<IEnumerable<object>> Users(string? q, Role? role)
@@ -63,9 +63,12 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher) : Ap
         var user = new User { Email = email, FullName = r.FullName.Trim(), Phone = r.Phone, Address = r.Address?.Trim() ?? "", Role = r.Role };
         user.PasswordHash = hasher.HashPassword(user, r.Password);
         db.Users.Add(user);
+        db.Audit(User, await MyName(), "user.create", "User", email, $"Quyền {r.Role}");
         await db.SaveChangesAsync();
         return Ok(UserDto.From(user));
     }
+
+    private async Task<string> MyName() => (await db.Users.FindAsync(User.Id()))!.FullName;
 
     [HttpPut("users/{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateUserRequest r)
@@ -73,14 +76,51 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher) : Ap
         var user = await db.Users.FindAsync(id);
         if (user is null) return NotFound();
         if (id == User.Id()) return Fail("Không thể tự khóa, đổi quyền hay đặt lại mật khẩu của chính mình tại đây.");
+        var changes = new List<string>();
+        if (user.Role != r.Role) changes.Add($"quyền {user.Role} → {r.Role}");
+        if (user.IsActive != r.IsActive) changes.Add(r.IsActive ? "mở khóa" : "khóa tài khoản");
+        if (!string.IsNullOrEmpty(r.NewPassword)) changes.Add("đặt lại mật khẩu");
         (user.Role, user.IsActive) = (r.Role, r.IsActive);
         if (!string.IsNullOrEmpty(r.NewPassword))
         {
             user.PasswordHash = hasher.HashPassword(user, r.NewPassword);
             user.TokenVersion++;
         }
+        var me = await MyName();
+        if (!r.IsActive || r.Role == Role.Customer)
+        {
+            // Nhân viên nghỉ việc / bị khóa: trả các chuyến đang phụ trách về hàng chờ và báo admin phân công lại.
+            var orders = await db.Orders.Include(o => o.History).Where(o => o.AssignedStaffId == id
+                && o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned).ToListAsync();
+            var admins = await notifier.ActiveIds(Role.Admin);
+            foreach (var o in orders)
+            {
+                (o.AssignedStaffId, o.AssignedStaffName) = (null, "");
+                o.History.Add(new OrderHistory { Status = o.Status, Note = $"Bỏ phân công {user.FullName} (tài khoản bị khóa / đổi quyền)", ChangedBy = me, ChangedByUserId = User.Id() });
+                foreach (var a in admins.Where(a => a != User.Id()))
+                    notifier.Add(a, "order.Unassigned", $"Đơn {o.Code} cần phân công lại", $"{user.FullName} không còn phụ trách đơn này.", NotificationPriority.Action, o);
+            }
+            if (orders.Count > 0) changes.Add($"bỏ phân công {orders.Count} đơn");
+        }
+        if (changes.Count > 0) db.Audit(User, me, "user.update", "User", user.Email, string.Join("; ", changes));
         await db.SaveChangesAsync();
         return Ok(UserDto.From(user));
+    }
+
+    /// <summary>Nhật ký thao tác quản trị, mới nhất trước.</summary>
+    [HttpGet("audit")]
+    public async Task<object> AuditLog(string? q, int page = 1)
+    {
+        const int size = 30;
+        var query = db.AuditLogs.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            q = q.Trim();
+            query = query.Where(a => a.UserName.Contains(q) || a.Action.Contains(q) || a.EntityId.Contains(q) || a.Detail.Contains(q));
+        }
+        var total = await query.CountAsync();
+        var items = await query.OrderByDescending(a => a.Id).Skip((Math.Clamp(page, 1, 10_000) - 1) * size).Take(size).ToListAsync();
+        return new { total, pageSize = size, items };
     }
 
     /// <summary>Doanh thu tính theo ngày thu tiền (đơn đã thanh toán).</summary>

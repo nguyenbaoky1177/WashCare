@@ -16,8 +16,19 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var jwtKey = TokenService.LoadKey(config, builder.Environment.ContentRootPath);
 
-builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(config.GetConnectionString("Default"),
-    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+builder.Services.AddSingleton<PushSignal>();
+builder.Services.AddSingleton<RealtimeInterceptor>();
+builder.Services.AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(config.GetConnectionString("Default"),
+    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)).AddInterceptors(sp.GetRequiredService<RealtimeInterceptor>()));
+builder.Services.AddScoped<Notifier>();
+builder.Services.AddSingleton<FcmSender>();
+builder.Services.AddSingleton<EmailSender>();
+builder.Services.Configure<SmtpOptions>(config.GetSection("Smtp"));
+builder.Services.Configure<ReminderOptions>(config.GetSection("Reminders"));
+builder.Services.AddHostedService<NotificationDispatcher>();
+builder.Services.AddHostedService<ReminderService>();
+builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubUserIdProvider>();
 builder.Services.AddSingleton(jwtKey);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<SuggestService>();
@@ -40,6 +51,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     // Kiểm tra lại trong DB: tài khoản bị khóa / đổi quyền / đổi mật khẩu có hiệu lực ngay.
     o.Events = new JwtBearerEvents
     {
+        // WebSocket không gửi được header Authorization: SignalR truyền token qua query string.
+        OnMessageReceived = ctx =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/hubs") && ctx.Request.Query["access_token"] is { Count: > 0 } t) ctx.Token = t;
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async ctx =>
         {
             var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
@@ -56,7 +73,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    foreach (var (name, perMinute) in new[] { ("auth", 30), ("ai", 15) })
+    // Có thể nâng giới hạn trong môi trường kiểm thử tự động qua RateLimit__Auth / RateLimit__Ai.
+    foreach (var (name, perMinute) in new[] { ("auth", config.GetValue("RateLimit:Auth", 30)), ("ai", config.GetValue("RateLimit:Ai", 15)) })
         o.AddPolicy(name, ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) }));
 });
@@ -116,6 +134,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<NotifyHub>("/hubs/notify");
 app.Map("/api/{**path}", () => Results.NotFound(new { message = "Không tìm thấy API." }));
 app.MapFallbackToFile("index.html");
 app.Run();
