@@ -68,7 +68,7 @@ export function Payment({ order, staff, busy, act, pay }) {
           <PaymentBadge value={order.paymentStatus} />
         </div>
         {order.paidAt && <span className="d-block small text-secondary mt-1">Thu lúc {dateTime(order.paidAt)}</span>}
-        {order.refundAmount > 0 && <span className="d-block small text-danger mt-1 fw-semibold">Đã hoàn tiền {money(order.refundAmount)} ({order.refundNote})</span>}
+        {order.refundAmount > 0 && <span className="d-block small text-danger mt-1 fw-semibold">Đã hoàn tiền {money(order.refundAmount)}<span className="fw-normal text-secondary clamp-3" title={order.refundNote}>{order.refundNote}</span></span>}
       </div>
       {body}
     </div></div>

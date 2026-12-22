@@ -189,4 +189,17 @@ void main() {
       expect(orderConfirmed.statusColor, const Color(0xFF0870A8));
     });
   });
+
+  test('OrderModel đọc khoản tiệm đã hoàn (đồng bộ với Web)', () {
+    final o = OrderModel.fromJson({
+      'id': 5,
+      'status': 'Completed',
+      'total': 60000,
+      'refundAmount': 10000,
+      'refundNote': 'Áo bị phai màu',
+    });
+    expect(o.refundAmount, 10000);
+    expect(o.refundNote, 'Áo bị phai màu');
+    expect(OrderModel.fromJson({'id': 6}).refundAmount, 0);
+  });
 }

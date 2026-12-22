@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_colors.dart';
 import '../../core/settings_service.dart';
 import '../../core/vietqr_helper.dart';
+import '../../core/format.dart';
 import '../../models/models.dart';
 
 import 'order_progress_cards.dart';
@@ -98,6 +99,25 @@ class OrderCostCard extends StatelessWidget {
               ),
             ],
           ),
+          if (order.refundAmount > 0) ...[
+            const SizedBox(height: 8),
+            _feeRow(
+              context,
+              'Tiệm đã hoàn lại',
+              formatVnd(order.refundAmount),
+              color: const Color(0xFFB42318),
+            ),
+            if ((order.refundNote ?? '').isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  order.refundNote!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: context.mutedColor),
+                ),
+              ),
+          ],
         ],
       ),
     );

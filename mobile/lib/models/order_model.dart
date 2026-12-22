@@ -36,6 +36,8 @@ class OrderModel {
   final String? complaintStatus;
   final String? complaintResolution;
   final double compensationAmount;
+  final double refundAmount;
+  final String? refundNote;
   final DateTime? createdAt;
   final List<OrderItemModel> items;
 
@@ -71,6 +73,8 @@ class OrderModel {
     this.complaintStatus,
     this.complaintResolution,
     this.compensationAmount = 0,
+    this.refundAmount = 0,
+    this.refundNote,
     this.createdAt,
     this.items = const [],
   });
@@ -162,6 +166,9 @@ class OrderModel {
       complaintResolution: json['complaintResolution']?.toString(),
       compensationAmount:
           double.tryParse(json['compensationAmount']?.toString() ?? '') ?? 0.0,
+      refundAmount:
+          double.tryParse(json['refundAmount']?.toString() ?? '') ?? 0.0,
+      refundNote: json['refundNote']?.toString(),
       createdAt: (json['createdAt'] ?? json['created_at']) != null
           ? DateTime.tryParse(
               (json['createdAt'] ?? json['created_at']).toString(),

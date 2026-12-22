@@ -483,3 +483,6 @@ section[id] { scroll-margin-top: 90px; }
 .attention-item.has-warning { border-color: #f1d39b; } .attention-item.has-warning i, .attention-item.has-warning span { color: #94590a; }
 .attention-item.has-info i, .attention-item.has-info span { color: #0870a8; }
 @media (max-width: 575.98px) { .attention { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 46%; overflow-x: auto; padding-bottom: .25rem; } }
+
+/* Ghi chú dài (lý do hoàn tiền...) chỉ hiện 3 dòng, di chuột để xem đủ. */
+.clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
