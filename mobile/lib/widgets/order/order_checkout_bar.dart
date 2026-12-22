@@ -45,7 +45,9 @@ class OrderCheckoutBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$serviceCount dịch vụ${estimated ? ' · Tạm tính' : ''}',
+                  serviceCount == 0
+                      ? 'Chưa chọn dịch vụ'
+                      : '$serviceCount dịch vụ${estimated ? ' · Tạm tính' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.mutedColor),
@@ -57,13 +59,15 @@ class OrderCheckoutBar extends StatelessWidget {
                   child: AnimatedSwitcher(
                     duration: WashCareTokens.fast,
                     child: Text(
-                      total,
-                      key: ValueKey(total),
+                      serviceCount == 0 ? 'Chọn để xem giá' : total,
+                      key: ValueKey(serviceCount == 0 ? '' : total),
                       maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 20,
+                      style: TextStyle(
+                        fontSize: serviceCount == 0 ? 15 : 20,
                         fontWeight: FontWeight.w800,
-                        color: primaryBlue,
+                        color: serviceCount == 0
+                            ? context.headingColor
+                            : primaryBlue,
                       ),
                     ),
                   ),

@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/app_colors.dart';
 import '../../core/design_tokens.dart';
 import '../../models/models.dart';
+import '../service_tint.dart';
 import '../washcare_ui.dart';
 
 String? servicePhotoUrl(ServiceModel s) {
@@ -221,20 +222,6 @@ class _ServiceCatalogState extends State<ServiceCatalog> {
   }
 }
 
-/// Màu nền icon theo nhóm dịch vụ: đủ để phân biệt nhóm khi lướt, không lòe loẹt.
-(Color, Color) _tint(BuildContext context, String category) {
-  final dark = context.isDarkTheme;
-  final c = category.toLowerCase();
-  final (Color bg, Color fg) = c.contains('giày')
-      ? (const Color(0xFFFFF1DC), const Color(0xFFB45309))
-      : c.contains('gia dụng')
-      ? (const Color(0xFFE0F5EF), const Color(0xFF0F766E))
-      : c.contains('hấp')
-      ? (const Color(0xFFEFEAFE), const Color(0xFF6D28D9))
-      : (paleBlue, primaryBlue);
-  return dark ? (fg.withValues(alpha: 0.18), fg) : (bg, fg);
-}
-
 class _ServiceTile extends StatelessWidget {
   const _ServiceTile({
     required this.service,
@@ -249,7 +236,7 @@ class _ServiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = service;
-    final (bg, fg) = _tint(context, s.category);
+    final (bg, fg) = serviceTint(context, s.category);
     return Material(
       color: context.cardSurface,
       shape: RoundedRectangleBorder(
