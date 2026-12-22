@@ -44,6 +44,10 @@ class ApiClient extends ChangeNotifier {
 
   static String get hostUrl => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
 
+  /// Bản release chỉ được nói chuyện với máy chủ HTTPS. dart:io không áp dụng chính sách
+  /// "cleartext" của Android, nên phải tự chặn ở đây để mật khẩu / token không đi qua HTTP.
+  static bool get insecureInRelease => kReleaseMode && !baseUrl.startsWith('https://');
+
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
@@ -108,6 +112,12 @@ class ApiClient extends ChangeNotifier {
     Object? body,
     Map<String, String>? headers,
   }) async {
+    if (insecureInRelease) {
+      throw const ApiException(
+        0,
+        'Ứng dụng chưa được cấu hình máy chủ HTTPS. Vui lòng liên hệ cửa hàng.',
+      );
+    }
     final uri = Uri.parse('$baseUrl$path');
     final encoded = body == null ? null : jsonEncode(body);
     late http.Response response;

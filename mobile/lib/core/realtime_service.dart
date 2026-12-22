@@ -14,7 +14,7 @@ class RealtimeService {
   static bool get connected => _conn?.state == HubConnectionState.Connected;
 
   static Future<void> start() async {
-    if (_conn != null || !ApiClient.instance.isLoggedIn) return;
+    if (_conn != null || !ApiClient.instance.isLoggedIn || ApiClient.insecureInRelease) return;
     final conn = HubConnectionBuilder()
         .withUrl('${ApiClient.hostUrl}/hubs/notify',
             options: HttpConnectionOptions(accessTokenFactory: () async => ApiClient.instance.token ?? ''))
