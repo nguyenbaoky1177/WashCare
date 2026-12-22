@@ -271,8 +271,10 @@ export default function Trips() {
         || o.phone.includes(needle) || o.address.toLowerCase().includes(needle)))
     .sort((a, b) => (a[activeTab.time] || a.deliveryAt).localeCompare(b[activeTab.time] || b.deliveryAt))
 
-  const eligibleBatch = filtered.filter((o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done' || o.status === 'Delivering'))
-  const batchList = eligibleBatch.filter((o) => selected.includes(o.id))
+  const canBatch = (o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done' || o.status === 'Delivering')
+  const eligibleBatch = filtered.filter(canBatch)
+  // Đơn đã chọn vẫn nằm trong chuyến khi nhân viên đổi ô tìm kiếm/khu vực để chọn thêm đơn khác.
+  const batchList = tabOrders.filter((o) => canBatch(o) && selected.includes(o.id))
   const batchActionable = batchList.filter((o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done'))
   const batchKg = Math.round(batchList.reduce((s, o) => s + (o.estimatedKg || 0), 0) * 10) / 10
   const batchPieces = batchList.reduce((s, o) => s + (o.estimatedPieces || 0), 0)
@@ -342,7 +344,7 @@ export default function Trips() {
               {activeTab.batchable && eligibleBatch.length > 0 && (
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => {
                   const eligibleIds = eligibleBatch.map((o) => o.id)
-                  setSelected(batchList.length === eligibleIds.length ? [] : eligibleIds)
+                  setSelected(batchList.length > 0 ? [] : eligibleIds)
                 }}>
                   <i className="bi bi-check2-square" aria-hidden="true" />{batchList.length > 0 ? 'Bỏ chọn' : 'Gom tuyến'}
                 </button>

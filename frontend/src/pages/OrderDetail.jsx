@@ -30,10 +30,11 @@ export default function OrderDetail() {
     notify('Đã nạp lại các dịch vụ từ đơn cũ vào giỏ.')
     navigate('/dat-don')
   }
-  const act = async (path, method, body, message) => {
+  // rowVersion truyền vào khi vừa có thao tác khác (VD tải ảnh) trong cùng lần bấm, vì `order` ở đây là bản trước đó.
+  const act = async (path, method, body, message, rowVersion = order.rowVersion) => {
     setBusy(true)
     try {
-      const headers = order.rowVersion ? { 'If-Match': order.rowVersion } : undefined
+      const headers = rowVersion ? { 'If-Match': rowVersion } : undefined
       setData(await api(path, { method, body, headers }))
       notify(message)
       setRequote(false)

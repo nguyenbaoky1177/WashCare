@@ -77,13 +77,16 @@ export function Quote({ order, busy, act, setData }) {
     e.preventDefault()
     setSaving(true)
     try {
+      let rowVersion = order.rowVersion
       if (photo) {
-        setData(await uploadImage(`/orders/${order.id}/scale-photo`, photo))
+        const withPhoto = await uploadImage(`/orders/${order.id}/scale-photo`, photo)
+        setData(withPhoto)
         setPhoto(null)
+        rowVersion = withPhoto.rowVersion
       }
       const body = order.items.map((i) => ({ serviceId: i.serviceId, quantity: Number(values[i.serviceId]) }))
       const qs = new URLSearchParams({ inspection, ...(itemCount ? { itemCount: String(itemCount) } : {}) }).toString()
-      await act(`/orders/${order.id}/items?${qs}`, 'PUT', body, requote || heavy ? 'Đã gửi báo giá, khách đã được thông báo.' : 'Đã lưu kết quả kiểm tra.')
+      await act(`/orders/${order.id}/items?${qs}`, 'PUT', body, requote || heavy ? 'Đã gửi báo giá, khách đã được thông báo.' : 'Đã lưu kết quả kiểm tra.', rowVersion)
     } catch (err) {
       notify(err.message, 'danger')
     } finally {
