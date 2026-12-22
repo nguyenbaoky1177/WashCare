@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using GiatUi.Api.Data;
@@ -21,7 +22,12 @@ builder.Services.AddSingleton(jwtKey);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<SuggestService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
-builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddMemoryCache();
+builder.Services.AddControllers().AddJsonOptions(o =>
+{
+    o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    o.JsonSerializerOptions.Converters.Add(new LocalDateTimeConverter());
+});
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -113,3 +119,15 @@ app.MapControllers();
 app.Map("/api/{**path}", () => Results.NotFound(new { message = "Không tìm thấy API." }));
 app.MapFallbackToFile("index.html");
 app.Run();
+
+/// <summary>Mọi thời gian trong hệ thống là giờ địa phương của tiệm; client gửi kèm múi giờ (VD "...Z") thì đổi về giờ tiệm.</summary>
+sealed class LocalDateTimeConverter : JsonConverter<DateTime>
+{
+    public override DateTime Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        var d = reader.GetDateTime();
+        return d.Kind == DateTimeKind.Unspecified ? d : DateTime.SpecifyKind(d.ToLocalTime(), DateTimeKind.Unspecified);
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}

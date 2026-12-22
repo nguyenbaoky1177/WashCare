@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace GiatUi.Api.Controllers;
 
@@ -165,13 +166,28 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
 
     /// <summary>Đặt lại mật khẩu bằng mã OTP 6 chữ số.</summary>
     [HttpPost("reset-password"), EnableRateLimiting("auth")]
-    public async Task<IActionResult> ResetPassword(ResetPasswordRequest r)
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest r, [FromServices] IMemoryCache cache)
     {
         var email = r.Email.Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
-        if (user is null || string.IsNullOrEmpty(user.ResetCode) || user.ResetCode != r.Code.Trim()
-            || user.ResetCodeExpiresAt is null || user.ResetCodeExpiresAt < DateTime.Now)
+        if (user is null || string.IsNullOrEmpty(user.ResetCode) || user.ResetCodeExpiresAt is null || user.ResetCodeExpiresAt < DateTime.Now)
             return Fail("Mã OTP không đúng hoặc đã hết hạn.");
+        if (user.ResetCode != r.Code.Trim())
+        {
+            // Mã 6 số: sai quá 5 lần thì hủy mã, chống dò mã bằng nhiều địa chỉ IP.
+            var key = $"otp-fail:{user.Id}";
+            var fails = cache.GetOrCreate(key, e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15); return 0; }) + 1;
+            cache.Set(key, fails, TimeSpan.FromMinutes(15));
+            if (fails >= 5)
+            {
+                (user.ResetCode, user.ResetCodeExpiresAt) = ("", null);
+                cache.Remove(key);
+                await db.SaveChangesAsync();
+                return Fail("Nhập sai mã quá 5 lần, mã đã bị hủy. Hãy yêu cầu mã mới.");
+            }
+            return Fail("Mã OTP không đúng hoặc đã hết hạn.");
+        }
+        cache.Remove($"otp-fail:{user.Id}");
         user.PasswordHash = hasher.HashPassword(user, r.NewPassword);
         user.ResetCode = "";
         user.ResetCodeExpiresAt = null;

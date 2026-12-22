@@ -404,7 +404,19 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         Pricing.Apply(order, settings);
         await AddHistory(order, "Đặt đơn online");
         db.Orders.Add(order);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (order.IdempotencyKey != null)
+        {
+            // Hai request cùng khóa gửi đồng thời: unique index chặn bản thứ hai, trả lại đơn đã tạo.
+            db.ChangeTracker.Clear();
+            var existing = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.History)
+                .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == order.IdempotencyKey);
+            if (existing is null) throw;
+            return Ok(Detail(existing));
+        }
         return Ok(Detail(order));
     }
 
@@ -439,6 +451,9 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
 
         foreach (var o in orders)
         {
+            // Giao không thành công phải đi qua delivery-failed để ghi lý do và đếm số lần.
+            if (r.Status == OrderStatus.Done && o.Status == OrderStatus.Delivering)
+                return Fail($"{o.Code}: Đơn đang giao, hãy dùng \"Giao không thành công\" để ghi lý do.");
             if (OrderFlow.CheckTransition(o, r.Status) is { } err)
                 return Fail($"{o.Code}: {err}");
             o.Status = r.Status;
@@ -903,12 +918,13 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env) : ApiBas
         var o = await Find(id);
         if (o is null) return Missing();
         if (o.PaymentStatus != PaymentStatus.Paid) return Fail("Chỉ hoàn tiền cho đơn đã thanh toán.");
-        if (o.RefundAmount + r.Amount > o.Total) return Fail($"Tổng tiền hoàn không vượt quá giá trị đơn ({o.Total:#,0}đ).");
+        var amount = Math.Round(r.Amount);
+        if (o.RefundAmount + amount > o.Total) return Fail($"Tổng tiền hoàn không vượt quá giá trị đơn ({o.Total:#,0}đ).");
         ApplyRowVersion(o);
-        o.RefundAmount += Math.Round(r.Amount);
+        o.RefundAmount += amount;
         o.RefundNote = r.Note.Trim();
         o.RefundedAt = DateTime.Now;
-        await AddHistory(o, $"[Hoàn tiền] Hoàn {r.Amount:#,0}đ cho khách. Lý do: {o.RefundNote}");
+        await AddHistory(o, $"[Hoàn tiền] Hoàn {amount:#,0}đ cho khách. Lý do: {o.RefundNote}");
         await db.SaveChangesAsync();
         return Ok(Detail(o));
     }
