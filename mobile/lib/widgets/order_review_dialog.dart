@@ -71,15 +71,15 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
   String get _ratingLabel {
     switch (_rating) {
       case 5:
-        return 'Tuyệt vời! Rất hài lòng ⭐';
+        return 'Tuyệt vời! Rất hài lòng';
       case 4:
-        return 'Tốt! Dịch vụ ổn định 👍';
+        return 'Tốt, dịch vụ ổn';
       case 3:
-        return 'Bình thường, cần cải thiện 🙂';
+        return 'Bình thường, cần cải thiện';
       case 2:
-        return 'Chưa hài lòng 🙁';
+        return 'Chưa hài lòng';
       case 1:
-        return 'Rất không hài lòng 😞';
+        return 'Rất không hài lòng';
       default:
         return 'Đánh giá dịch vụ';
     }
@@ -185,7 +185,7 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Đơn hàng #${widget.order.id}',
+                        'Đơn ${widget.order.displayCode}',
                         style: TextStyle(
                           fontSize: 13,
                           color: context.mutedColor,
