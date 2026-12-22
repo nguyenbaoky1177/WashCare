@@ -143,8 +143,8 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
             cash = paid.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
             transfer = paid.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
             refund = refunds.Sum(o => o.RefundAmount),
-            // Đơn thu trước khi có cột người thu: ghi "Chưa rõ" để vẫn đối soát được tổng.
-            byCollector = paid.GroupBy(o => string.IsNullOrEmpty(o.PaidByName) ? "Chưa rõ" : o.PaidByName)
+            // Đơn thu trước khi có cột người thu: gom vào "Không ghi người thu" để vẫn đối soát được tổng.
+            byCollector = paid.GroupBy(o => string.IsNullOrEmpty(o.PaidByName) ? "Không ghi người thu" : o.PaidByName)
                 .Select(g => new
                 {
                     name = g.Key, orders = g.Count(),

@@ -57,7 +57,22 @@ void main() {
       expect(service.id, 1);
       expect(service.name, 'Giặt sấy tiêu chuẩn');
       expect(service.formattedPrice, '25.000');
-      expect(service.iconData, Icons.local_laundry_service);
+      expect(service.iconData, Icons.local_laundry_service_outlined);
+      ServiceModel named(String n) => ServiceModel.fromJson({
+        'id': 2,
+        'name': n,
+        'price': 1,
+        'unit': 'cái',
+      });
+      expect(
+        named('Giặt giày sneaker').iconData,
+        Icons.cleaning_services_outlined,
+      );
+      expect(
+        named('Giặt hấp vest / suit').iconData,
+        Icons.dry_cleaning_outlined,
+      );
+      expect(named('Giặt chăn mền').iconData, Icons.bed_outlined);
     });
   });
 
@@ -97,7 +112,20 @@ void main() {
         'paymentStatus': 'Unpaid',
       });
       expect(unpaid.canCancel, isTrue);
-      expect(OrderModel.fromJson(unpaid.toJson()).momoPaymentStatus, 'unpaid');
+      expect(OrderModel.fromJson(unpaid.toJson()).paymentStatus, 'unpaid');
+    });
+
+    test('ended unpaid order owes nothing; paid one keeps its status', () {
+      OrderModel o(String status, String pay) => OrderModel.fromJson({
+        'id': 1,
+        'status': status,
+        'paymentMethod': 'Cash',
+        'paymentStatus': pay,
+      });
+      expect(o('Returned', 'Unpaid').isNoCharge, isTrue);
+      expect(o('Cancelled', 'Unpaid').isNoCharge, isTrue);
+      expect(o('Cancelled', 'Paid').isNoCharge, isFalse);
+      expect(o('Washing', 'Unpaid').isNoCharge, isFalse);
     });
 
     test('payment method maps Transfer to vietqr and Cash to cod', () {

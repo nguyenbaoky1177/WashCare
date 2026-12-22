@@ -31,7 +31,7 @@ function CustomerList({ orders }) {
                 <div className="col-12 meta"><i className="bi bi-truck" aria-hidden="true" /><span><small className="d-inline me-2">Giao trả</small>{dateTime(o.deliveryAt)}</span></div>
               </div>
               <div className="d-flex justify-content-between align-items-center gap-2 border-top pt-3">
-                <div><div className="price tnum">{money(o.total)}</div><PaymentBadge value={o.paymentStatus} /></div>
+                <div><div className="price tnum">{money(o.total)}</div><PaymentBadge value={o.paymentStatus} status={o.status} /></div>
                 <span className="fw-semibold text-primary">Chi tiết <i className="bi bi-arrow-right d-inline-block go" aria-hidden="true" /></span>
               </div>
             </div>
@@ -62,7 +62,7 @@ function StaffTable({ orders }) {
                 <td data-label="Trạng thái">
                   <div className="d-flex flex-column align-items-end align-items-md-start gap-1">
                     <StatusBadge value={o.status} />
-                    <PaymentBadge value={o.paymentStatus} />
+                    <PaymentBadge value={o.paymentStatus} status={o.status} />
                     <div className="d-flex flex-wrap gap-1">
                       {o.isWalkIn && <span className="pill pill-info">Tại quầy</span>}
                       {o.isOverdue && <span className="pill pill-danger">Quá hạn</span>}

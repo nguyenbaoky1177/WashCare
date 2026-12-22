@@ -13,7 +13,7 @@ class OrderModel {
   final String address;
   final String? note;
   final String paymentMethod; // 'cod' | 'vietqr'
-  final String momoPaymentStatus; // 'unpaid' | 'pending' | 'paid'
+  final String paymentStatus; // 'unpaid' | 'pending' | 'paid'
   final bool supportsCodCollection;
   final DateTime? codCollectedAt;
   final String? codCollectedBy;
@@ -50,7 +50,7 @@ class OrderModel {
     required this.address,
     this.note,
     this.paymentMethod = 'cod',
-    this.momoPaymentStatus = 'unpaid',
+    this.paymentStatus = 'unpaid',
     this.supportsCodCollection = false,
     this.codCollectedAt,
     this.codCollectedBy,
@@ -112,7 +112,7 @@ class OrderModel {
       (json['paymentMethod'] ?? json['payment_method'])?.toString(),
     );
     final payStatus = _normalizePaymentStatus(
-      (json['paymentStatus'] ?? json['momo_payment_status'])?.toString(),
+      json['paymentStatus']?.toString(),
     );
     final paidAt = DateTime.tryParse(
       (json['paidAt'] ?? json['cod_collected_at'])?.toString() ?? '',
@@ -133,7 +133,7 @@ class OrderModel {
       address: json['address']?.toString() ?? '',
       note: json['note']?.toString(),
       paymentMethod: method,
-      momoPaymentStatus: payStatus,
+      paymentStatus: payStatus,
       supportsCodCollection: true,
       codCollectedAt: method == 'cod' && payStatus == 'paid' ? paidAt : null,
       codCollectedAmount: method == 'cod' && payStatus == 'paid' ? total : null,
@@ -190,7 +190,7 @@ class OrderModel {
     'address': address,
     'note': note,
     'payment_method': paymentMethod,
-    'momo_payment_status': momoPaymentStatus,
+    'paymentStatus': paymentStatus,
     if (supportsCodCollection)
       'cod_collected_at': codCollectedAt?.toUtc().toIso8601String(),
     if (codCollectedBy != null) 'cod_collected_by': codCollectedBy,
@@ -283,7 +283,7 @@ class OrderModel {
 
   String _formatPrice(double amount) => formatVnd(amount);
 
-  bool get canCancel => isPending && momoPaymentStatus == 'unpaid';
+  bool get canCancel => isPending && paymentStatus == 'unpaid';
 
   /// Việc sắp diễn ra theo trạng thái, để khách không phải đọc cả dòng thời gian.
   String? get nextStepHint => switch (status) {
@@ -311,4 +311,9 @@ class OrderModel {
   ].contains(status);
   bool get isCompleted => status == 'completed';
   bool get isCancelled => status == 'cancelled' || status == 'returned';
+
+  /// Đơn hủy / trả lại đồ mà chưa thu đồng nào: không còn khoản phải trả (khớp Web).
+  bool get isNoCharge =>
+      const ['cancelled', 'returning', 'returned'].contains(status) &&
+      paymentStatus != 'paid';
 }

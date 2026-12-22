@@ -455,14 +455,16 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
 
   Widget _buildOrderCard(OrderModel order) {
     final reviewed = _reviews.containsKey(order.id) || order.rating != null;
-    final payText = order.momoPaymentStatus == 'paid'
+    final payText = order.isNoCharge
+        ? 'Không thu tiền'
+        : order.paymentStatus == 'paid'
         ? 'Đã thanh toán'
-        : (order.momoPaymentStatus == 'pending'
+        : (order.paymentStatus == 'pending'
               ? 'Chờ xác nhận tiền'
               : 'Chưa thanh toán');
-    final payColor = order.momoPaymentStatus == 'paid'
+    final payColor = order.paymentStatus == 'paid'
         ? const Color(0xFF0B7A50)
-        : (order.momoPaymentStatus == 'pending'
+        : (order.paymentStatus == 'pending'
               ? const Color(0xFFD97706)
               : context.mutedColor);
 

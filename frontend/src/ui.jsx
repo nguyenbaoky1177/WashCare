@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { api, getToken } from './api.js'
 import { on } from './realtime.js'
-import { PAYMENT, STATUS } from './format.js'
+import { ENDED, PAYMENT, STATUS } from './format.js'
 import { createPortal } from 'react-dom'
 
 /**
@@ -45,7 +45,10 @@ export function Loading({ error }) {
 }
 
 export const StatusBadge = ({ value }) => <span className={`pill pill-${STATUS[value][1]}`}>{STATUS[value][0]}</span>
-export const PaymentBadge = ({ value }) => <span className={`pill pill-${PAYMENT[value][1]}`}>{PAYMENT[value][0]}</span>
+// Đơn hủy / trả lại đồ chưa thu tiền: 'Không thu tiền' thay cho 'Chưa thanh toán' để không ai đi đòi tiền.
+export const PaymentBadge = ({ value, status }) => (ENDED.includes(status) && value !== 'Paid'
+  ? <span className="pill">Không thu tiền</span>
+  : <span className={`pill pill-${PAYMENT[value][1]}`}>{PAYMENT[value][0]}</span>)
 
 export function PageHead({ eyebrow, title, text, children }) {
   return (

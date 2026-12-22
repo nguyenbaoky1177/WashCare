@@ -175,7 +175,8 @@ section[id] { scroll-margin-top: 90px; }
 .badge-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: .35rem; border-radius: 999px; background: var(--amber); color: #241800; font-size: .7rem; font-weight: 800; animation: bump .4s var(--ease); }
 .bell { position: relative; }
 .bell > .btn { position: relative; }
-.bell .badge-count { position: absolute; top: -2px; right: -4px; margin: 0; pointer-events: none; }
+/* Neo theo mép trái để "99+" lan sang phải, không che chuông. */
+.bell .badge-count { position: absolute; top: 0; left: calc(50% + 6px); right: auto; height: 18px; min-width: 18px; padding: 0 5px; font-size: .68rem; margin: 0; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 .bell-panel { position: absolute; right: 0; top: calc(100% + .5rem); width: min(340px, 88vw); max-height: 70vh; overflow-y: auto; z-index: 1041; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(12, 27, 56, .18); padding: .4rem; }
 @media (max-width: 575.98px) { .bell { position: static; } .bell-panel { left: .75rem; right: .75rem; width: auto; } }
 .bell-item { display: block; padding: .6rem .7rem; border-radius: 11px; color: var(--ink); text-decoration: none; font-size: .86rem; }

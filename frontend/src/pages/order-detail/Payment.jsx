@@ -58,6 +58,15 @@ export function Payment({ order, staff, busy, act, pay }) {
       </>
     }
   }
+  // Đơn hủy / trả lại đồ chưa thu đồng nào: không hiện số tiền kèm 'Chưa thanh toán' để tránh thu nhầm.
+  if (ended && order.paymentStatus !== 'Paid' && !(order.refundAmount > 0)) {
+    return (
+      <div className="card mb-4"><div className="card-pad">
+        <CardTitle icon="wallet2" title="Thanh toán" />
+        <p className="mb-0"><strong>Không thu tiền.</strong> <span className="text-secondary">{order.status === 'Cancelled' ? 'Đơn đã hủy.' : 'Đơn không giặt, tiệm trả lại đồ cho khách.'}</span></p>
+      </div></div>
+    )
+  }
   return (
     <div className="card mb-4"><div className="card-pad">
       <CardTitle icon="wallet2" title="Thanh toán" />

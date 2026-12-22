@@ -9,7 +9,6 @@ class ShopSettingsModel {
   final String bankCode;
   final String bankAccountNo;
   final String bankAccountName;
-  final String momoPhone;
   final int loyaltyEveryOrders;
   final double loyaltyDiscountAmount;
   final String compensationPolicy;
@@ -43,7 +42,6 @@ class ShopSettingsModel {
     this.bankCode = 'MB',
     this.bankAccountNo = '',
     this.bankAccountName = '',
-    this.momoPhone = '',
     this.loyaltyEveryOrders = 10,
     this.loyaltyDiscountAmount = 15000,
     this.compensationPolicy = '',
@@ -63,7 +61,6 @@ class ShopSettingsModel {
       bankCode: (j['bankCode'] ?? 'MB').toString(),
       bankAccountNo: (j['bankAccountNo'] ?? '').toString(),
       bankAccountName: (j['bankAccountName'] ?? '').toString(),
-      momoPhone: (j['momoPhone'] ?? '').toString(),
       loyaltyEveryOrders: (j['loyaltyEveryOrders'] as num?)?.toInt() ?? 10,
       loyaltyDiscountAmount:
           double.tryParse(j['loyaltyDiscountAmount']?.toString() ?? '') ??

@@ -73,7 +73,9 @@ class ServiceModel {
     if (has(['chăn', 'mền', 'rèm', 'ga '])) return Icons.bed_outlined;
     if (has(['ủi', 'iron'])) return Icons.iron_outlined;
     if (has(['vest', 'suit'])) return Icons.dry_cleaning_outlined;
-    if (has(['áo dài', 'đầm', 'len', 'lụa', 'hấp'])) return Icons.checkroom_outlined;
+    if (has(['áo dài', 'đầm', 'len', 'lụa', 'hấp'])) {
+      return Icons.checkroom_outlined;
+    }
     if (has(['hỏa tốc', 'nhanh', 'gấp'])) return Icons.bolt_outlined;
     return Icons.local_laundry_service_outlined;
   }

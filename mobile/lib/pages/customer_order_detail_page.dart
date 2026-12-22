@@ -341,9 +341,11 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    final payLabel = _order.momoPaymentStatus == 'paid'
+    final payLabel = _order.isNoCharge
+        ? 'Không thu tiền'
+        : _order.paymentStatus == 'paid'
         ? 'Đã thanh toán'
-        : (_order.momoPaymentStatus == 'pending'
+        : (_order.paymentStatus == 'pending'
               ? 'Chờ xác nhận tiền'
               : 'Chưa thanh toán');
     final methodLabel = _order.paymentMethod == 'vietqr'
@@ -563,7 +565,7 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                             'done',
                             'delivering',
                           ].contains(_order.status) &&
-                          _order.momoPaymentStatus == 'unpaid' &&
+                          _order.paymentStatus == 'unpaid' &&
                           _shop.bankAccountNo.isNotEmpty)
                         TransferCard(
                           order: _order,

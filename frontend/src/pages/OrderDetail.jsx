@@ -64,7 +64,7 @@ export default function OrderDetail() {
       <PageHead eyebrow={`Đặt lúc ${dateTime(order.createdAt)}`} title={`Đơn ${order.code}`}>
         {order.isWalkIn && <span className="pill pill-info">Tại quầy</span>}
         <StatusBadge value={order.status} />
-        <PaymentBadge value={order.paymentStatus} />
+        <PaymentBadge value={order.paymentStatus} status={order.status} />
         {order.isOverdue && <span className="pill pill-danger">Quá hạn</span>}
         {order.pickupFailCount > 0 && order.status === 'Pending' && <span className="pill pill-warning">Lấy lỗi ×{order.pickupFailCount}</span>}
         {order.deliveryFailCount > 0 && <span className="pill pill-warning">Giao lỗi ×{order.deliveryFailCount}</span>}
