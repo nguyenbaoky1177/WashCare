@@ -81,32 +81,37 @@ public class FcmSender
 public class NotificationDispatcher(IServiceScopeFactory scopes, FcmSender fcm, PushSignal signal, ILogger<NotificationDispatcher> log) : BackgroundService
 {
     public const int MaxAttempts = 5;
+    public const int BatchSize = 100;
+    // Thông báo quá cũ (đơn đã đổi trạng thái từ lâu) chỉ còn trong app, không đẩy lên màn hình khóa nữa.
+    public static readonly TimeSpan PushMaxAge = TimeSpan.FromHours(1);
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            try { await RunOnce(stop); }
+            // Lô đầy nghĩa là còn tồn (sau khi backend tắt lâu/FCM lỗi): xử lý tiếp ngay, không chờ 30 giây mỗi 100 bản ghi.
+            try { while (await RunOnce(stop) == BatchSize) { } }
             catch (Exception ex) when (!stop.IsCancellationRequested) { log.LogError(ex, "Notification dispatch failed"); }
             try { await signal.WaitAsync(TimeSpan.FromSeconds(30), stop); } catch (OperationCanceledException) { }
         }
     }
 
-    public async Task RunOnce(CancellationToken ct)
+    public async Task<int> RunOnce(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var now = DateTime.Now;
         var batch = await db.Notifications.Where(n => n.PushState == PushState.Pending && n.NextAttemptAt <= now)
-            .OrderBy(n => n.Id).Take(100).ToListAsync(ct);
-        if (batch.Count == 0) return;
+            .OrderBy(n => n.Id).Take(BatchSize).ToListAsync(ct);
+        if (batch.Count == 0) return 0;
         var userIds = batch.Select(n => n.UserId).Distinct().ToList();
         var tokens = await db.DeviceTokens.Where(d => userIds.Contains(d.UserId)).ToListAsync(ct);
         foreach (var n in batch)
         {
-            var mine = tokens.Where(t => t.UserId == n.UserId).ToList();
+            // Chỉ thiết bị đăng ký trước khi thông báo phát sinh: máy vừa đăng nhập (kể cả đổi tài khoản) không bị dồn lịch sử cũ.
+            var mine = tokens.Where(t => t.UserId == n.UserId && t.UpdatedAt <= n.CreatedAt).ToList();
             // Không có push hoặc không có thiết bị: chỉ hiện trong app.
-            if (!fcm.Enabled || mine.Count == 0) { n.PushState = PushState.Skipped; continue; }
+            if (!fcm.Enabled || mine.Count == 0 || now - n.CreatedAt > PushMaxAge) { n.PushState = PushState.Skipped; continue; }
             var retry = false;
             foreach (var t in mine)
             {
@@ -122,5 +127,6 @@ public class NotificationDispatcher(IServiceScopeFactory scopes, FcmSender fcm, 
             else n.NextAttemptAt = now.AddSeconds(30 * Math.Pow(2, n.PushAttempts));
         }
         await db.SaveChangesAsync(ct);
+        return batch.Count;
     }
 }
