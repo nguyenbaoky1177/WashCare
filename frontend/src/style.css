@@ -105,6 +105,7 @@ section[id] { scroll-margin-top: 90px; }
 .pill-warning { --c: #94590a; --b: #fff1d4; }
 .pill-dark { --c: #5b35b5; --b: #f0eafd; }
 .pill-success { --c: #0b7a50; --b: #ddf6ea; }
+.pill-teal { --c: #0f766e; --b: #dcf5f1; }
 .pill-danger { --c: #b4232f; --b: #fde7e9; }
 
 /* 4. Surfaces */

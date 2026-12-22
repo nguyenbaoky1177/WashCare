@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { api, getToken } from './api.js'
 import { PAYMENT, STATUS } from './format.js'
+import { createPortal } from 'react-dom'
 
 /** Tải dữ liệu GET, tùy chọn tự làm mới mỗi `every` mili giây. */
 export function useFetch(path, every) {
@@ -135,7 +136,8 @@ export function Modal({ title, onClose, children }) {
       document.body.style.overflow = ''
     }
   }, [onClose])
-  return (
+  // Portal ra body: modal nằm trong thẻ sticky (tạo stacking context riêng) sẽ bị phần tử khác đè lên.
+  return createPortal(
     <div className="modal-back">
       <div className="card mx-auto" style={{ maxWidth: 640, maxHeight: 'calc(100vh - 2.5rem)', overflowY: 'auto' }} role="dialog" aria-modal="true" aria-label={title}>
         <div className="card-pad">
@@ -146,7 +148,8 @@ export function Modal({ title, onClose, children }) {
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

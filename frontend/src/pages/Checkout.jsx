@@ -180,7 +180,8 @@ export default function Checkout() {
                 <tr key={s.id}><td>{s.name}</td><td className="text-end text-nowrap">{s.unit === 'kg' && '≈ '}{Number(cart[s.id]).toLocaleString('vi-VN')} {s.unit}</td><td className="text-end tnum text-nowrap">{s.unit === 'kg' && '≈ '}{money(amount(s))}</td></tr>
               ))}
               <tr><td colSpan={2} className="text-secondary">Phí giao nhận</td><td className="text-end tnum">{money(shipping)}</td></tr>
-              <tr><th colSpan={2}>{weighed ? 'Tạm tính' : 'Tổng cộng'}</th><th className="text-end tnum">{approx}{money(subtotal + shipping)}</th></tr>
+              {loyaltyDiscount > 0 && <tr className="text-success"><td colSpan={2}>Ưu đãi khách thân thiết</td><td className="text-end tnum">-{money(loyaltyDiscount)}</td></tr>}
+              <tr><th colSpan={2}>{weighed ? 'Tạm tính' : 'Tổng cộng'}</th><th className="text-end tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</th></tr>
             </tbody>
           </table>
           <dl className="row small mb-3">

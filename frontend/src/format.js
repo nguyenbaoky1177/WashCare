@@ -4,12 +4,13 @@ export const dateTime = (s) => new Date(s).toLocaleString('vi-VN', { hour: '2-di
 export const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
 export const FLOW = ['Pending', 'Received', 'Quoted', 'Washing', 'Done', 'Delivering', 'Completed']
+// Màu trạng thái dùng chung với Mobile (mobile/lib/models/order_model.dart → statusColor).
 export const STATUS = {
   Pending: ['Chờ lấy đồ', 'secondary', 'hourglass-split'],
   Received: ['Đã lấy đồ', 'info', 'bag-check'],
   Quoted: ['Chờ xác nhận giá', 'warning', 'receipt'],
   Washing: ['Đang giặt', 'primary', 'droplet'],
-  Done: ['Đã giặt xong', 'warning', 'stars'],
+  Done: ['Đã giặt xong', 'teal', 'stars'],
   Delivering: ['Đang giao', 'dark', 'truck'],
   Completed: ['Hoàn thành', 'success', 'check2-circle'],
   Returning: ['Đang trả đồ', 'danger', 'arrow-return-left'],
