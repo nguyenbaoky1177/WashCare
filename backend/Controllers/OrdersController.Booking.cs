@@ -107,9 +107,10 @@ public partial class OrdersController
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException) when (order.IdempotencyKey != null)
+        catch (DbUpdateException e) when (order.IdempotencyKey != null && e.IsUniqueViolation("IX_Orders_CustomerId_IdempotencyKey"))
         {
-            // Hai request cùng khóa gửi đồng thời: unique index chặn bản thứ hai, trả lại đơn đã tạo.
+            // Hai request cùng khóa gửi đồng thời: unique index chặn bản thứ hai, trả lại đơn đã tạo. Lỗi DB khác vẫn ném ra.
+            log.LogInformation("Duplicate Idempotency-Key from customer {UserId}: returned the existing order", userId);
             if (slotTx is not null) await slotTx.RollbackAsync();
             db.ChangeTracker.Clear();
             return await FindByIdempotencyKey(userId, idemKey) is { } first ? Ok(OrderViews.Detail(first)) : throw new InvalidOperationException("Trùng Idempotency-Key nhưng không tìm thấy đơn.");
@@ -117,7 +118,7 @@ public partial class OrdersController
         if (slotTx is not null) await slotTx.CommitAsync();
         // Báo tiệm sau khi đơn đã có mã; lỗi ở bước này không làm hỏng đơn đã đặt.
         try { await Notify(order, OrderEvent.Placed); await db.SaveChangesAsync(); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
+        catch (DbUpdateException e) { log.LogError(e, "Saving notifications for order {Code} failed", order.Code); db.ChangeTracker.Clear(); }
         return Ok(OrderViews.Detail(order));
     }
 

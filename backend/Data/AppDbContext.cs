@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace GiatUi.Api.Data;
@@ -45,4 +46,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<DeviceToken>().HasIndex(d => d.Token).IsUnique();
         b.Entity<AuditLog>().HasIndex(a => a.At);
     }
+}
+
+public static class DbErrors
+{
+    /// <summary>Lỗi do vi phạm đúng unique index này (SQL Server 2601/2627), không phải lỗi database khác.</summary>
+    public static bool IsUniqueViolation(this DbUpdateException e, string index) =>
+        e.InnerException is SqlException { Number: 2601 or 2627 } sql && sql.Message.Contains(index);
 }

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GiatUi.Api.Controllers;
 
 [Route("api/orders"), Authorize]
-public partial class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier notifier) : ApiBase
+public partial class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier notifier, ILogger<OrdersController> log) : ApiBase
 {
     private const int PageSize = 15;
 

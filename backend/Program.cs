@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,7 +20,10 @@ var jwtKey = TokenService.LoadKey(config, builder.Environment.ContentRootPath);
 builder.Services.AddSingleton<PushSignal>();
 builder.Services.AddSingleton<RealtimeInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(config.GetConnectionString("Default"),
-    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)).AddInterceptors(sp.GetRequiredService<RealtimeInterceptor>()));
+    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)).AddInterceptors(sp.GetRequiredService<RealtimeInterceptor>())
+    // EF tự ghi Error cho mọi lần SaveChanges lỗi, kể cả trùng khóa mà code đã xử lý. Lỗi chưa xử lý vẫn được
+    // middleware bên dưới ghi kèm request; chỗ nào tự bắt lỗi thì tự ghi log.
+    .ConfigureWarnings(w => w.Log((CoreEventId.SaveChangesFailed, LogLevel.Debug), (RelationalEventId.CommandError, LogLevel.Debug))));
 builder.Services.AddScoped<Notifier>();
 builder.Services.AddSingleton<FcmSender>();
 builder.Services.AddSingleton<EmailSender>();

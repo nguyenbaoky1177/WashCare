@@ -56,7 +56,7 @@ public class NotificationsController(AppDbContext db, IHubContext<NotifyHub> hub
         if (d is null) db.DeviceTokens.Add(d = new DeviceToken { Token = token });
         (d.UserId, d.Platform, d.UpdatedAt) = (User.Id(), r.Platform?.Trim() ?? "", DateTime.Now);
         try { await db.SaveChangesAsync(); }
-        catch (DbUpdateException) { return Conflict(new { message = "Thiết bị đang được đăng ký, thử lại." }); }
+        catch (DbUpdateException e) when (e.IsUniqueViolation("IX_DeviceTokens_Token")) { return Conflict(new { message = "Thiết bị đang được đăng ký, thử lại." }); }
         return Ok(new { ok = true });
     }
 

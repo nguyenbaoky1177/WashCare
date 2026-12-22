@@ -135,6 +135,13 @@ try {
     assert.ok(burst.every((r) => r.status === 200))
     burst.forEach((r) => mine.push(r.data.id))
     results.push('Giới hạn 0: 20 đơn đồng thời đều được nhận')
+    // Không giới hạn thì không khóa khung giờ: hai bản cùng khóa có thể cùng ghi, unique index chặn bản sau.
+    const key = `nolimit-${Date.now()}`
+    const same = await Promise.all(Array.from({ length: 10 }, () => create(slot, 0, key)))
+    assert.ok(same.every((r) => r.status === 200), `trùng khóa, không giới hạn: ${JSON.stringify(same.map((r) => [r.status, r.data.message]))}`)
+    assert.equal(new Set(same.map((r) => r.data.id)).size, 1)
+    mine.push(same[0].data.id)
+    results.push('Giới hạn 0: 10 request cùng Idempotency-Key đồng thời chỉ tạo 1 đơn')
   }
 } finally {
   await ok('PUT', '/api/settings', { token: admin, body: original })
