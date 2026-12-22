@@ -9,6 +9,7 @@ const PAGES = {
 
 for (const [role, paths] of Object.entries(PAGES)) {
   test(`RESP-${role}: không tràn ngang ở ${WIDTHS.join('/')}px`, async ({ page }) => {
+    test.setTimeout(240_000) // 6 chiều rộng × nhiều trang
     await login(page, role)
     const problems = []
     for (const width of WIDTHS) {
