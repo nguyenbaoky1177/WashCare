@@ -29,16 +29,24 @@ Cần: .NET SDK 9 trở lên, SQL Server Express (dịch vụ `SQL Server (SQLEX
 - Đổi cấu trúc database: `cd backend` rồi `dotnet ef migrations add TenThayDoi -o Data/Migrations`.
 - Kiểm thử: xem mục 8. Các bài test tạo dữ liệu thật, nên chạy trên database kiểm thử riêng hoặc reset trước khi demo.
 
+### File không có trong Git
+
+| File | Bắt buộc? | Ghi chú |
+|---|---|---|
+| `backend/jwt.key` | Không | Backend tự sinh ở lần chạy đầu. |
+| Khóa Firebase (`firebase-admin.json`, `firebase-defines.json`) | Không | Chỉ cần cho thông báo đẩy; xin chủ dự án qua kênh riêng, đặt ngoài thư mục dự án. Cách dùng: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). |
+| Tài khoản SMTP | Không | Không cấu hình thì mã OTP quên mật khẩu chỉ hiện ở chế độ Development. |
+
 ## 2. Kịch bản demo (khoảng 7 phút)
 
-Mở 2 cửa sổ: một thường (khách), một ẩn danh (nhân viên/admin).
+Mở 2 cửa sổ: một thường (khách), một ẩn danh (nhân viên/admin). Hai bên tự cập nhật ngay, không cần tải lại trang.
 
-1. **Khách**: trang chủ → "Gợi ý gói giặt": chọn *đầm* + *lụa* → Chọn dịch vụ.
-2. Đăng nhập khách → đặt đơn, chỉnh giờ thu gom/giao, chọn *Chuyển khoản* → Xác nhận.
-3. **Nhân viên**: Xử lý đơn → mở đơn mới → "Đã nhận" → cập nhật số lượng thực tế (tổng tiền và phí giao tự tính lại).
-4. **Nhân viên**: chuyển sang "Đang giặt". **Khách**: trang đơn tự làm mới sau 15 giây → quét QR → "Tôi đã chuyển khoản".
-5. **Nhân viên**: xác nhận đã nhận chuyển khoản → Đã xong → Đang giao → Hoàn thành.
-6. **Admin**: Thống kê (doanh thu tăng đúng bằng đơn vừa xong) → Bảng giá (đổi giá, đơn cũ giữ nguyên giá) → Tài khoản (tạo nhân viên, khóa tài khoản).
+1. **Khách**: trang chủ → "Gợi ý cho tôi": chọn *đầm* + *lụa* → chọn dịch vụ.
+2. Đăng nhập khách → đặt đơn (chọn cỡ túi ước lượng, giờ lấy và giao, *Chuyển khoản*) → Đặt đơn.
+3. **Nhân viên**: Giao nhận → đơn mới ở tab *Đi lấy* → "Đã lấy đồ" → mở đơn, chụp ảnh mặt cân, nhập số kg thực tế → gửi báo giá.
+4. **Khách**: nhận thông báo "chờ bạn xác nhận giá" → Đồng ý giặt → quét VietQR → "Tôi đã chuyển khoản".
+5. **Nhân viên**: xác nhận đã nhận tiền → Đã giặt xong → Đang giao → Hoàn thành.
+6. **Admin**: Thống kê (doanh thu tăng đúng bằng đơn vừa xong, đối soát tiền theo người thu) → Bảng giá (đổi giá, đơn cũ giữ nguyên giá) → Tài khoản (tạo nhân viên, khóa tài khoản) → Nhật ký.
 
 ## 3. Chức năng
 
@@ -61,56 +69,43 @@ Quy tắc (backend kiểm soát, file `backend/Services/OrderRules.cs`): không 
 ```mermaid
 erDiagram
     User ||--o{ Order : "đặt"
+    User ||--o{ Address : "sổ địa chỉ"
+    User ||--o{ Notification : "nhận"
+    User ||--o{ DeviceToken : "máy nhận push"
     Order ||--|{ OrderItem : "gồm"
     Order ||--|{ OrderHistory : "lịch sử"
+    Order ||--o{ Notification : "về đơn"
     Service ||--o{ OrderItem : "được chọn"
     User {
         int Id
-        string FullName
         string Email
-        string PasswordHash
         string Role
         bool IsActive
-    }
-    Service {
-        int Id
-        string Name
-        string Category
-        string Unit
-        decimal Price
-        int EstimatedHours
-        string Tags
     }
     Order {
         int Id
         int CustomerId
-        datetime PickupAt
-        datetime DeliveryAt
         string Status
         string PaymentStatus
         decimal Total
+        bytes RowVersion
     }
     OrderItem {
-        int Id
         int OrderId
         int ServiceId
         decimal UnitPrice
         decimal Quantity
     }
-    OrderHistory {
-        int Id
-        int OrderId
-        string Status
-        string ChangedBy
-        datetime At
-    }
-    ShopSettings {
-        int Id
-        decimal ShippingFee
-        decimal FreeShipFrom
-        string BankAccountNo
+    Notification {
+        long Id
+        int UserId
+        string Type
+        string PushState
+        datetime ReadAt
     }
 ```
+
+Ngoài ra: `Service` (dịch vụ, bảng giá), `ShopSettings` (giờ mở cửa, ngày nghỉ, phí giao, công suất, tài khoản nhận tiền), `AuditLog` (nhật ký thao tác của nhân viên và admin). Đơn giữ `UnitPrice` tại lúc đặt, nên đổi bảng giá không ảnh hưởng đơn cũ.
 
 ```
 backend/Controllers   API (HTTP): Auth, Catalog, Orders (+ OrderRequests/OrderViews), Shift, Admin, Notifications, Addresses
@@ -124,15 +119,17 @@ tests/                Smoke test, kịch bản nghiệp vụ, đo hiệu suất 
 docs/                 Hướng dẫn triển khai (DEPLOYMENT.md) và hồ sơ kiểm định (audit/)
 ```
 
-| API | Quyền |
+Danh sách API đầy đủ xem ở Swagger (http://localhost:5080/swagger). Tóm tắt theo quyền:
+
+| Nhóm API | Quyền |
 |---|---|
-| `POST /api/auth/register`, `login` | Công khai |
-| `GET/PUT /api/auth/me`, `POST change-password` | Đã đăng nhập |
-| `GET /api/services`, `GET /api/settings`, `POST /api/suggest` | Công khai |
-| `POST/PUT/DELETE /api/services`, `POST /api/services/image`, `PUT /api/settings` | Admin |
-| `GET/POST /api/orders`, `GET /api/orders/{id}`, `POST cancel`, `report-transfer`, `GET /api/orders/updates` (khách) | Đã đăng nhập (khách chỉ thấy đơn của mình) |
-| `POST /api/orders/{id}/status`, `payment`, `scale-photo`, `PUT items`, `GET /api/orders/trips` | Nhân viên, Admin |
-| `/api/admin/users`, `/api/admin/stats` | Admin |
+| `/api/auth/*` (đăng ký, đăng nhập, quên mật khẩu), `GET /api/services`, `GET /api/settings`, `POST /api/suggest` | Công khai |
+| `/api/auth/me`, `/api/notifications`, `/api/devices`, `GET /api/orders`, `GET /api/orders/{id}` | Đã đăng nhập (khách chỉ thấy dữ liệu của mình) |
+| `/api/addresses`, `POST /api/orders`, `GET /api/orders/active`, `/api/orders/{id}/` `cancel`, `pickup`, `decision`, `report-transfer`, `review`, `complaint` | Khách hàng |
+| `/api/orders/{id}/` `status`, `items`, `scale-photo`, `payment`, `complete-cash`, `assign`, `delivery-failed`…, `GET /api/orders/trips`, `/api/shift` | Nhân viên, Admin |
+| `/api/admin/*` (tài khoản, thống kê, nhật ký), `/api/orders/{id}/refund`, `override`, sửa dịch vụ và cấu hình tiệm | Admin |
+
+Cập nhật tức thời qua SignalR (`/hubs/notify`); app nhận thêm thông báo đẩy qua Firebase.
 
 ### Bảo mật
 
@@ -146,7 +143,7 @@ docs/                 Hướng dẫn triển khai (DEPLOYMENT.md) và hồ sơ k
 - Tiền mặt: thu khi giao đồ, nhân viên bấm "Đã giao & thu tiền mặt".
 - Ảnh tải lên lưu ở `backend/uploads` (JPG/PNG/WEBP, tối đa 3 MB).
 - Chuyển khoản: hiện mã VietQR (ảnh từ img.vietqr.io, cần mạng) kèm số tài khoản, số tiền, mã đơn. Khách bấm "Tôi đã chuyển khoản", nhân viên **tự kiểm tra tài khoản** rồi xác nhận. Hệ thống không tự đối soát.
-- MoMo: hiển thị số điện thoại để chuyển thủ công. Tích hợp cổng thanh toán là hướng phát triển khi có sandbox.
+- MoMo (tùy chọn): hiển thị số điện thoại để khách chuyển thủ công. Tích hợp cổng thanh toán là hướng phát triển khi có sandbox.
 
 Vào **Admin → Bảng giá** để nhập ngân hàng, số tài khoản và số MoMo thật. Dữ liệu mẫu dùng số giả `0000000000`.
 
