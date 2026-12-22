@@ -93,6 +93,8 @@ await call('POST', `/api/orders/${o.id}/decision`, { token: other, body: { appro
 await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: true, amount: o.total }, expect: 400 }) // giá cũ, tiệm đã cân lại
 const approved = await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: true, amount: weighed.total } })
 assert.equal(approved.status, 'Washing')
+// Khách đã quyết định: thông báo "chờ xác nhận giá" không còn là việc cần làm.
+assert.ok((await notes(cus)).filter((n) => n.orderId === o.id && n.type === 'order.Quoted').every((n) => n.read))
 await call('POST', `/api/orders/${o.id}/decision`, { token: cus, body: { approve: false }, expect: 400 }) // đã giặt, không đổi ý được
 await call('POST', `/api/orders/${o.id}/scale-photo`, { token: staff, body: upload(png), expect: 400 })
 await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: cash, expect: 400 }) // tiền mặt chỉ thu khi giao

@@ -64,6 +64,14 @@ public class Notifier(AppDbContext db)
             // Có người phụ trách thì báo người đó; chưa có thì báo mọi nhân viên để ai đó nhận việc.
             _ => o.AssignedStaffId is { } staffId ? [staffId] : await ActiveIds(Role.Staff, Role.Admin),
         };
+        // Đơn đã sang bước mới: các việc "cần xử lý" cũ của đơn này không còn đúng nữa.
+        if (o.Id > 0)
+        {
+            var stale = await db.Notifications
+                .Where(n => n.OrderId == o.Id && n.ReadAt == null && n.Priority == NotificationPriority.Action)
+                .ToListAsync();
+            foreach (var n in stale) n.ReadAt = DateTime.Now;
+        }
         foreach (var id in recipients.Where(id => id != actorId))
             Add(id, $"order.{e}", Fill(title), Fill(body), priority, o);
     }
