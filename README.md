@@ -24,7 +24,7 @@ Cần: .NET SDK 9 trở lên, SQL Server Express (dịch vụ `SQL Server (SQLEX
 ### Khi sửa mã
 
 - Backend: `cd backend` rồi `dotnet run`.
-- Giao diện: `cd frontend`, `npm install`, `npm run dev` (http://localhost:5173, tự chuyển `/api` sang cổng 5080).
+- Giao diện: `cd frontend`, `npm install`, `npm run dev` (http://localhost:5173, tự chuyển `/api` sang cổng 5080; backend chạy cổng khác thì đặt biến môi trường `API_TARGET`, VD `http://localhost:5090`).
 - Sau khi sửa giao diện: `npm run build` (xuất vào `backend/wwwroot`).
 - Đổi cấu trúc database: `cd backend` rồi `dotnet ef migrations add TenThayDoi -o Data/Migrations`.
 - Kiểm thử toàn bộ luồng (web đang chạy): `node tests/smoke.mjs`. Lệnh này tạo dữ liệu thử, nên reset database trước khi demo.
@@ -162,8 +162,13 @@ flutter run
 
 - Mặc định trên **Android Emulator**, app tự kết nối tới `http://10.0.2.2:5080/api` (cùng máy chủ và database `GiatUiDb` với bản Web).
 - Khi chạy trên điện thoại thật cùng mạng Wi-Fi: chạy backend với `dotnet run --urls http://0.0.0.0:5080` rồi chạy `flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:5080/api`.
+- Cách trên chỉ đúng với bản **debug** (`flutter run`). Bản **release** (`flutter build apk --release`) bị Android chặn kết nối HTTP: phải đưa backend lên HTTPS và dùng `API_URL=https://...`.
 
-## 8. Hướng phát triển
+## 8. Báo cáo kiểm định
+
+Kết quả rà soát, danh sách lỗi đã sửa/còn mở và test case: [`docs/audit/`](docs/audit/FINAL_REPORT.md).
+
+## 9. Hướng phát triển
 
 - Đưa lên môi trường thực tế: bật HTTPS, đổi mật khẩu demo, tắt Swagger.
 - Nối SMTP Email/FCM Push Notification thật và đối soát tự động cổng thanh toán VietQR.
