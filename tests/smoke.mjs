@@ -72,10 +72,11 @@ const weighed = await call('PUT', `/api/orders/${o.id}/items?inspection=${encode
 assert.ok(weighed.history.some((h) => h.note === 'Kiểm tra đồ: Áo có vết ố'))
 // Khách được báo trên web; không thấy thao tác của chính mình (kể cả sau khi đổi tên) hay đơn người khác
 await call('PUT', '/api/auth/me', { token: cus, body: { fullName: 'Khách Test Đổi Tên', phone: '0911222333', address: '1 Đường Test' } })
-assert.ok(((await call('GET', '/api/orders/updates', { token: staff })).items).some((u) => u.orderId === o.id && u.note === 'Đặt đơn online')) // nhân viên được báo việc khách làm
-const updates = (await call('GET', '/api/orders/updates', { token: cus })).items
-assert.ok(updates.some((u) => u.orderId === o.id && u.status === 'Quoted' && u.note.startsWith('Báo giá')))
-assert.ok(updates.every((u) => u.orderId === o.id && u.note !== 'Đặt đơn online'))
+const notes = async (token) => (await call('GET', '/api/notifications?limit=50', { token })).items
+assert.ok((await notes(staff)).some((n) => n.orderId === o.id && n.type === 'order.Placed')) // nhân viên được báo đơn mới
+const updates = await notes(cus)
+assert.ok(updates.some((n) => n.orderId === o.id && n.type === 'order.Quoted' && n.priority === 'Action'))
+assert.ok(updates.every((n) => n.orderId === o.id && n.type !== 'order.Placed')) // không báo việc của chính mình
 await call('GET', '/api/orders/trips', { token: cus, expect: 403 })
 assert.equal(weighed.total, wash.price * 12.5) // vượt mức miễn phí giao nhận
 assert.equal(weighed.needsWeighing, false)
@@ -126,7 +127,7 @@ await call('POST', `/api/orders/${c.id}/delivery-failed`, { token: staff, body: 
 const failed = await call('POST', `/api/orders/${c.id}/delivery-failed`, { token: staff, body: { note: 'Khách vắng nhà' } })
 assert.equal(failed.status, 'Done')
 assert.ok((await call('GET', '/api/orders/trips', { token: staff })).find((t) => t.id === c.id).redeliver)
-assert.ok(((await call('GET', '/api/orders/updates', { token: cus })).items).some((u) => u.note.startsWith('Giao không thành công') && u.note.includes('Khách vắng nhà')))
+assert.ok((await notes(cus)).some((n) => n.orderId === c.id && n.type === 'order.DeliveryFailed'))
 await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(2, 22) }, expect: 400 }) // ngoài giờ
 await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(-1, 9) }, expect: 400 })
 assert.equal((await call('PUT', `/api/orders/${c.id}/delivery`, { token: cus, body: { deliveryAt: at(2, 18) } })).deliveryAt, at(2, 18))
@@ -212,17 +213,101 @@ await call('PUT', `/api/orders/${bo.id}/items`, { token: staff, body: [{ service
 for (const status of ['Done', 'Delivering']) await call('POST', `/api/orders/${bo.id}/status`, { token: staff, body: { status } })
 await call('POST', '/api/orders/batch-status', { token: staff, body: { orderIds: [bo.id], status: 'Done' }, expect: 400 })
 
-// OTP đặt lại mật khẩu: sai 5 lần thì mã bị hủy
+// Thông báo: đọc một / đọc tất cả, số chưa đọc lưu trên DB (đồng bộ mọi thiết bị)
+const inbox = await call('GET', '/api/notifications', { token: cus })
+assert.ok(inbox.unread > 0)
+const afterOne = await call('POST', `/api/notifications/${inbox.items[0].id}/read`, { token: cus })
+assert.equal(afterOne.unread, inbox.unread - 1)
+await call('POST', `/api/notifications/${inbox.items[0].id}/read`, { token: other }) // không đụng được thông báo người khác
+assert.equal((await call('POST', '/api/notifications/read-all', { token: cus })).unread, 0)
+assert.equal((await call('GET', '/api/notifications', { token: cus })).unread, 0)
+const page2 = await call('GET', `/api/notifications?limit=2&before=${inbox.items[1].id}`, { token: cus })
+assert.ok(page2.items.every((n) => n.id < inbox.items[1].id))
+await call('POST', '/api/devices', { token: cus, body: { token: 'short' }, expect: 400 })
+await call('POST', '/api/devices', { token: cus, body: { token: 'fcm-test-token-0123456789', platform: 'android' } })
+await call('POST', '/api/devices', { token: other, body: { token: 'fcm-test-token-0123456789', platform: 'android' } }) // đổi tài khoản trên cùng máy
+await call('POST', '/api/devices/remove', { token: other, body: { token: 'fcm-test-token-0123456789' } })
+
+// Sổ địa chỉ theo tài khoản: mặc định duy nhất, chống trùng, tách biệt giữa khách, không đổi địa chỉ đơn cũ
+const addr = (fullAddress, extra) => ({ recipientName: 'Khách Test', phone: '0911222333', fullAddress, ...extra })
+let book = await call('POST', '/api/addresses', { token: cus, body: addr('12 Lê Lợi, Q1') })
+assert.equal(book[0].isDefault, true) // địa chỉ đầu tiên là mặc định
+await call('POST', '/api/addresses', { token: cus, body: addr('  12  lê lợi, q1 ') , expect: 400 }) // trùng
+await call('POST', '/api/addresses', { token: cus, body: addr('x'), expect: 400 })
+book = await call('POST', '/api/addresses', { token: cus, body: addr('99 Hai Bà Trưng, Q3', { label: 'Công ty', isDefault: true }) })
+assert.deepEqual(book.map((a) => a.isDefault), [true, false])
+assert.equal(book[0].label, 'Công ty')
+assert.deepEqual(await call('GET', '/api/addresses', { token: other }).then((l) => l.some((a) => a.fullAddress.includes('Hai Bà Trưng'))), false)
+await call('PUT', `/api/addresses/${book[0].id}`, { token: other, body: addr('hack address'), expect: 404 })
+await call('DELETE', `/api/addresses/${book[0].id}`, { token: other }) // không xóa được của người khác
+assert.equal((await call('GET', '/api/addresses', { token: cus })).length, 2)
+const ao = await call('POST', '/api/orders', { token: cus, body: order({ address: book[0].fullAddress }) })
+book = await call('PUT', `/api/addresses/${book[0].id}`, { token: cus, body: addr('100 Hai Bà Trưng, Q3', { isDefault: false }) })
+assert.equal(book.filter((a) => a.isDefault).length, 1) // không bỏ được mặc định khi chưa chọn cái khác
+assert.equal((await call('GET', `/api/orders/${ao.id}`, { token: cus })).address, '99 Hai Bà Trưng, Q3')
+const imp = await call('POST', '/api/addresses/import', { token: cus, body: [addr('12 Lê Lợi, Q1'), addr('5 Nguyễn Huệ, Q1', { isDefault: true })] })
+assert.equal(imp.added, 1)
+assert.equal(imp.items.filter((a) => a.isDefault).length, 1)
+const def = imp.items.find((a) => a.isDefault)
+book = await call('DELETE', `/api/addresses/${def.id}`, { token: cus })
+assert.equal(book.length, 2)
+assert.equal(book.filter((a) => a.isDefault).length, 1) // xóa mặc định thì chọn địa chỉ khác làm mặc định
+assert.equal((await call('POST', `/api/addresses/${book[1].id}/default`, { token: cus }))[0].id, book[1].id)
+
+// Khách đổi giờ lấy đồ khi đơn còn chờ: kiểm tra giờ tiệm, đủ giờ xử lý; nhân viên được báo
+await call('PUT', `/api/orders/${ao.id}/pickup`, { token: cus, body: { pickupAt: at(2, 22) }, expect: 400 })
+await call('PUT', `/api/orders/${ao.id}/pickup`, { token: cus, body: { pickupAt: at(2, 10), deliveryAt: at(2, 20) }, expect: 400 }) // không đủ 24 giờ
+await call('PUT', `/api/orders/${ao.id}/pickup`, { token: other, body: { pickupAt: at(2, 10) }, expect: 404 })
+const moved = await call('PUT', `/api/orders/${ao.id}/pickup`, { token: cus, body: { pickupAt: at(2, 10) } })
+assert.equal(moved.pickupAt, at(2, 10))
+assert.equal(moved.deliveryAt, at(4, 10)) // giờ giao dời theo cùng khoảng
+assert.ok((await notes(staff)).some((n) => n.orderId === ao.id && n.type === 'order.CustomerRescheduled'))
+
+// Admin phân công nhân viên; nhân viên nhận thông báo; nhân viên không tự điều chuyển cho người khác; có nhật ký
+const tmpStaff = await call('POST', '/api/admin/users', { token: admin, body: { email: `nv${Date.now()}@example.com`, password: 'Staff@123', fullName: 'NV Tạm', phone: '0911000111', role: 'Staff' } })
+await call('POST', `/api/orders/${ao.id}/assign?staffId=${tmpStaff.id}`, { token: staff, expect: 403 })
+assert.equal((await call('POST', `/api/orders/${ao.id}/assign?staffId=${tmpStaff.id}`, { token: admin })).assignedStaffId, tmpStaff.id)
+const tmpToken = await login(tmpStaff.email, 'Staff@123')
+assert.ok((await notes(tmpToken)).some((n) => n.orderId === ao.id && n.type === 'order.Assigned'))
+await call('PUT', `/api/orders/${ao.id}/pickup`, { token: cus, body: { pickupAt: at(2, 11) } })
+assert.ok((await notes(tmpToken)).some((n) => n.orderId === ao.id && n.type === 'order.CustomerRescheduled')) // chỉ báo người phụ trách
+// Khóa nhân viên còn đơn: đơn được trả về hàng chờ phân công, admin được báo
+await call('PUT', `/api/admin/users/${tmpStaff.id}`, { token: admin, body: { role: 'Staff', isActive: false } })
+assert.equal((await call('GET', `/api/orders/${ao.id}`, { token: staff })).assignedStaffId, null)
+const audit = await call('GET', `/api/admin/audit?q=${encodeURIComponent(tmpStaff.email)}`, { token: admin })
+assert.ok(audit.items.some((a) => a.action === 'user.update' && a.detail.includes('bỏ phân công 1 đơn')))
+assert.ok(audit.items.every((a) => !/Staff@123/.test(a.detail))) // không ghi mật khẩu
+await call('GET', '/api/admin/audit', { token: staff, expect: 403 })
+
+// OTP đặt lại mật khẩu: sai 5 lần thì mã bị hủy (có SINK: đọc mã từ email thật gửi qua SMTP cục bộ)
+const SINK = process.env.SINK
+const otp = async (fp) => {
+  if (fp.demoCode) return fp.demoCode
+  const mail = await (await fetch(`${SINK}/last?to=${encodeURIComponent(email)}`)).json()
+  const raw = mail.body.split('\n\n').slice(1).join('')
+  const text = /base64/i.test(mail.body) ? Buffer.from(raw.replace(/\s/g, ''), 'base64').toString('utf8') : raw
+  return text.match(/\b\d{6}\b/)[0]
+}
 const fp = await call('POST', '/api/auth/forgot-password', { body: { email } })
+if (SINK) assert.equal(fp.demoCode, undefined) // có SMTP thì không bao giờ trả mã về client
+fp.demoCode = await otp(fp)
 for (let i = 0; i < 4; i++) await call('POST', '/api/auth/reset-password', { body: { email, code: fp.demoCode === '000000' ? '111111' : '000000', newPassword: 'Test@123' }, expect: 400 })
 const locked = await call('POST', '/api/auth/reset-password', { body: { email, code: '000000' === fp.demoCode ? '111111' : '000000', newPassword: 'Test@123' }, expect: 400 })
 assert.match(locked.message, /quá 5 lần/)
 await call('POST', '/api/auth/reset-password', { body: { email, code: fp.demoCode, newPassword: 'Test@123' }, expect: 400 }) // mã đúng cũng không dùng được nữa
+// Yêu cầu mã mới; bấm gửi lại ngay không tạo thêm mã (chống spam); mã đúng đổi được mật khẩu
+const fp2 = await call('POST', '/api/auth/forgot-password', { body: { email } })
+const code2 = await otp(fp2)
+assert.notEqual(code2, fp.demoCode)
+assert.equal((await call('POST', '/api/auth/forgot-password', { body: { email } })).demoCode, undefined)
+await call('POST', '/api/auth/reset-password', { body: { email, code: code2, newPassword: 'Test@456' } })
+await call('POST', '/api/auth/reset-password', { body: { email, code: code2, newPassword: 'Test@789' }, expect: 400 }) // mã chỉ dùng 1 lần
+await login(email, 'Test@456')
 
 // Khóa tài khoản có hiệu lực ngay với token cũ
 await call('PUT', `/api/admin/users/${reg.user.id}`, { token: admin, body: { role: 'Customer', isActive: false } })
 await call('GET', '/api/orders', { token: cus, expect: 401 })
-await call('POST', '/api/auth/login', { body: { email, password: 'Test@123' }, expect: 400 })
+await call('POST', '/api/auth/login', { body: { email, password: 'Test@456' }, expect: 400 })
 
 // Gợi ý gói giặt
 const tip = await call('POST', '/api/suggest', { body: { itemType: 'giày', material: 'da' } })
