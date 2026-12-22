@@ -123,6 +123,13 @@ class _OrderPageState extends State<OrderPage> {
       }
       _services = results[1] as List<ServiceModel>;
       _shop = results[2] as ShopSettingsModel;
+      // Giờ lấy mặc định (9:00 ngày mai) không được rơi vào ngày tiệm nghỉ.
+      _pickupTime = OrderService.inOpenHours(
+        _pickupTime,
+        open: _shop.openHour,
+        close: _shop.closeHour,
+        isClosed: _shop.isClosed,
+      );
       _loyalty = results[3] as LoyaltyModel?;
       for (final s in _services) {
         _quantities.putIfAbsent(s.id, () => 0);
@@ -206,6 +213,7 @@ class _OrderPageState extends State<OrderPage> {
     _maxHours,
     open: _shop.openHour,
     close: _shop.closeHour,
+    isClosed: _shop.isClosed,
   );
 
   DateTime get _deliveryTime =>

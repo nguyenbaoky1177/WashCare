@@ -45,13 +45,21 @@ class OrderService {
   static Future<void> clearOrderKey() async =>
       AccountStorage.current?.writeString(_pendingName, '');
 
-  /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa của tiệm (cùng quy tắc với Web).
-  static DateTime inOpenHours(DateTime dt, {int open = 7, int close = 21}) {
+  /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa và không rơi vào ngày nghỉ (cùng quy tắc với Web).
+  static DateTime inOpenHours(
+    DateTime dt, {
+    int open = 7,
+    int close = 21,
+    bool Function(DateTime)? isClosed,
+  }) {
     var d = dt;
     if (d.hour > close || (d.hour == close && d.minute > 0)) {
       d = DateTime(d.year, d.month, d.day + 1, open, 0);
     } else if (d.hour < open) {
       d = DateTime(d.year, d.month, d.day, open, 0);
+    }
+    for (var i = 0; i < 30 && (isClosed?.call(d) ?? false); i++) {
+      d = DateTime(d.year, d.month, d.day + 1, open, 0);
     }
     return d;
   }
@@ -62,10 +70,12 @@ class OrderService {
     int hours, {
     int open = 7,
     int close = 21,
+    bool Function(DateTime)? isClosed,
   }) => inOpenHours(
     pickup.add(Duration(hours: hours)),
     open: open,
     close: close,
+    isClosed: isClosed,
   );
 
   /// Khách đổi giờ lấy đồ khi đơn còn chờ; máy chủ dời giờ giao tương ứng và báo cho tiệm.

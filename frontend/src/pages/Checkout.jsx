@@ -8,11 +8,13 @@ import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage, 
 const BAGS = [[3, 'Túi nhỏ', 'khoảng 12 áo thun'], [5, 'Túi vừa', 'đồ một người mỗi tuần'], [8, 'Túi lớn', 'đồ cả gia đình']]
 const METHODS = [['Cash', 'cash-coin', 'Tiền mặt', 'Trả khi nhận lại đồ sạch'], ['Transfer', 'qr-code', 'Chuyển khoản', 'Quét QR sau khi bạn đồng ý báo giá']]
 
-/** Thời điểm sớm nhất >= date nằm trong giờ mở cửa của tiệm. */
-function inOpenHours(date, open, close) {
+/** Thời điểm sớm nhất >= date nằm trong giờ mở cửa và không rơi vào ngày nghỉ (closedDates: "yyyy-MM-dd,..."). */
+function inOpenHours(date, open, close, closedDates = '') {
   const d = new Date(date)
   if (d.getHours() > close || (d.getHours() === close && d.getMinutes() > 0)) { d.setDate(d.getDate() + 1); d.setHours(open, 0, 0, 0) }
   else if (d.getHours() < open) d.setHours(open, 0, 0, 0)
+  const closed = new Set(closedDates.split(',').map((x) => x.trim()).filter(Boolean))
+  for (let i = 0; i < 30 && closed.has(localInput(d).slice(0, 10)); i++) { d.setDate(d.getDate() + 1); d.setHours(open, 0, 0, 0) }
   return d
 }
 
@@ -45,6 +47,7 @@ export default function Checkout() {
     return { contactName: user.fullName, phone: user.phone, address: user.address, pickupAt: localInput(tomorrow), deliveryAt: '', note: '', paymentMethod: 'Cash' }
   })
   const bind = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
+  const [defaultPickup] = useState(form.pickupAt)
   const [review, setReview] = useState(false)
   // Có địa chỉ mặc định trong sổ thì điền sẵn (một lần, không ghi đè khi khách đã sửa).
   const prefilled = useRef(false)
@@ -77,10 +80,12 @@ export default function Checkout() {
   const weighed = lines.some((s) => s.unit === 'kg')
   const approx = weighed ? '≈ ' : ''
   const hours = Math.max(...lines.map((s) => s.estimatedHours))
-  const typed = new Date(form.pickupAt)
+  // Giờ lấy mặc định (9:00 ngày mai) dời qua ngày nghỉ; giờ khách tự chọn thì giữ nguyên để máy chủ báo lỗi rõ ràng.
+  const pickupAt = form.pickupAt === defaultPickup ? localInput(inOpenHours(new Date(defaultPickup), shop.openHour, shop.closeHour, shop.closedDates)) : form.pickupAt
+  const typed = new Date(pickupAt)
   // Đang gõ dở có thể ra ngày không hợp lệ (VD năm 20261).
   const pickup = typed.getFullYear() < 9999 ? typed : new Date()
-  const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000), shop.openHour, shop.closeHour))
+  const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000), shop.openHour, shop.closeHour, shop.closedDates))
   // Tự đề xuất giờ giao sớm nhất, người dùng có thể chọn muộn hơn.
   const delivery = form.deliveryAt > earliest ? form.deliveryAt : earliest
 
@@ -88,7 +93,7 @@ export default function Checkout() {
     const order = await api('/orders', {
       method: 'POST',
       headers: { 'Idempotency-Key': idemKey.current },
-      body: { ...form, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
+      body: { ...form, pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
     })
     setCart({})
     const known = book?.some((a) => a.fullAddress.trim().toLowerCase() === form.address.trim().toLowerCase())
@@ -146,7 +151,7 @@ export default function Checkout() {
                   <label className="form-check-label small" htmlFor="save-addr">Lưu địa chỉ này vào sổ để lần sau chọn nhanh</label>
                 </div>
               )}
-              <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} />
+              <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} value={pickupAt} />
               <Field className="col-md-6" label="Giờ giao trả" form="order" type="datetime-local" required min={earliest} max="9998-12-31T23:59" {...bind('deliveryAt')} value={delivery} />
               <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {shop.openHour}:00 đến {shop.closeHour}:00{shop.closedDates ? ` (nghỉ ngày ${shop.closedDates.split(',').map((d) => d.split('-').reverse().join('/')).join(', ')})` : ''}. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
               <Field className="col-12" label="Ghi chú" as="textarea" form="order" rows={2} maxLength={500} placeholder="Vết bẩn cần lưu ý, cách liên hệ..." {...bind('note')} />
@@ -215,7 +220,7 @@ export default function Checkout() {
           <dl className="row small mb-3">
             <dt className="col-4">Người liên hệ</dt><dd className="col-8">{form.contactName} · {form.phone}</dd>
             <dt className="col-4">Địa chỉ</dt><dd className="col-8">{form.address}</dd>
-            <dt className="col-4">Tiệm đến lấy</dt><dd className="col-8">{dateTime(form.pickupAt)}</dd>
+            <dt className="col-4">Tiệm đến lấy</dt><dd className="col-8">{dateTime(pickupAt)}</dd>
             <dt className="col-4">Giao trả</dt><dd className="col-8">{dateTime(delivery)}</dd>
             <dt className="col-4">Thanh toán</dt><dd className="col-8">{METHOD[form.paymentMethod]}</dd>
             {form.note && <><dt className="col-4">Ghi chú</dt><dd className="col-8">{form.note}</dd></>}
