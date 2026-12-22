@@ -82,34 +82,36 @@ Smoke test (`SINK=http://localhost:2580 node tests/smoke.mjs`) kiểm tra đầy
 
 Firebase Cloud Messaging **miễn phí**. Cần chủ dự án tự tạo (Claude không tạo tài khoản hay dịch vụ thay bạn).
 
-1. Vào <https://console.firebase.google.com> → **Add project** (có thể tắt Google Analytics).
-2. **Project settings → General → Your apps → Add app → Android**, package name `com.example.washcare`
-   (hoặc package mới nếu bạn đã đổi). **Không cần tải `google-services.json`**: ứng dụng đọc cấu hình qua `--dart-define`.
-3. Ghi lại 4 giá trị ở mục ứng dụng Android vừa tạo:
-   - **API key** (dạng `AIza…`)
-   - **App ID** (dạng `1:123…:android:…`)
-   - **Project number** (dùng làm Sender ID)
-   - **Project ID**
-4. **Project settings → Service accounts → Generate new private key.** Tải file JSON về máy chủ backend, đặt ngoài thư mục mã nguồn
-   (ví dụ `C:\secrets\washcare-fcm.json`). File này là bí mật: **không commit, không gửi qua chat**.
+Chỉ dùng Firebase cho push. Gói **Spark (miễn phí)** là đủ; không cần bấm "Upgrade", không cần thẻ thanh toán.
+
+1. Vào <https://console.firebase.google.com>, đăng nhập Google → **Create a project** → đặt tên (ví dụ `WashCare`) → tắt Google Analytics → **Create project**.
+2. Trong project: biểu tượng Android (**Add app → Android**):
+   - **Android package name:** `com.example.washcare` (đúng `applicationId` trong `mobile/android/app/build.gradle.kts`)
+   - App nickname: `WashCare` (tùy ý). **Debug signing certificate SHA-1:** bỏ trống (FCM không cần).
+   - **Register app → Download google-services.json.** Các bước "Add Firebase SDK" của Firebase **bỏ qua**: ứng dụng đã tích hợp sẵn.
+3. ⚙ **Project settings → Service accounts → Generate new private key → Generate key.** Trình duyệt tải về 1 file JSON. Đây là **khóa bí mật**.
+4. Đặt 2 file **ngoài** thư mục mã nguồn, ví dụ:
+   - `D:\DoAnGiatUi\secrets\google-services.json`
+   - `D:\DoAnGiatUi\secrets\firebase-admin.json`
+
+   **Không commit, không dán nội dung vào chat.** `.gitignore` đã chặn các tên file này phòng khi lỡ chép vào repo.
 5. Backend:
 
    ```
-   Firebase__CredentialsPath=C:\secrets\washcare-fcm.json
+   Firebase__CredentialsPath=D:\DoAnGiatUi\secrets\firebase-admin.json
    ```
 
-6. Build Mobile:
+6. Mobile: sinh file cấu hình rồi build.
 
    ```
-   flutter build apk --release ^
-     --dart-define=API_URL=https://api.washcare.vn/api ^
-     --dart-define=FIREBASE_API_KEY=AIza... ^
-     --dart-define=FIREBASE_APP_ID=1:123...:android:... ^
-     --dart-define=FIREBASE_SENDER_ID=123... ^
-     --dart-define=FIREBASE_PROJECT_ID=washcare-xxxx
+   node scripts/firebase-defines.mjs D:\DoAnGiatUi\secrets\google-services.json D:\DoAnGiatUi\secrets\firebase-defines.json https://api.washcare.vn/api
+   cd mobile
+   flutter build apk --release --dart-define-from-file=D:\DoAnGiatUi\secrets\firebase-defines.json
    ```
 
-   4 giá trị này là cấu hình công khai của ứng dụng (không phải khóa bí mật), nhưng vẫn nên giữ trong script build riêng, không ghi vào mã nguồn.
+   Các giá trị trong `google-services.json` là cấu hình công khai của app (không phải khóa bí mật). Chỉ file service account mới là bí mật.
+
+Nếu sau này đổi `applicationId` (bắt buộc trước khi lên Google Play, vì Play không nhận `com.example.*`): thêm một app Android mới trong cùng project rồi tải lại `google-services.json`.
 
 **Kiểm tra sau khi cấu hình:**
 1. Đăng nhập app trên điện thoại thật và cho phép thông báo.

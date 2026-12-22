@@ -20,3 +20,9 @@ mobile/clients/
 mobile/supabase/
 mobile/tools/
 mobile/docs/
+
+# Firebase: cấu hình/khóa không commit
+google-services.json
+*firebase-adminsdk*.json
+firebase-admin.json
+firebase-defines*.json
