@@ -319,7 +319,7 @@ export default function Trips() {
         <>
           {error && <div className="alert alert-warning py-2">{error}</div>}
 
-          <div className="chip-row mb-3" role="tablist" aria-label="Luồng giao nhận">
+          <div className="chip-scroll mb-2" role="tablist" aria-label="Luồng giao nhận">
             {TABS.map((t) => {
               const count = data.filter(t.match).length
               return (

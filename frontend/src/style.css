@@ -221,6 +221,8 @@ section[id] { scroll-margin-top: 90px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem; }
 .page-head h1 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin: .15rem 0 0; }
 .page-head p { color: var(--muted); margin: .35rem 0 0; }
+/* Điện thoại: câu mô tả trang chỉ đẩy nội dung chính xuống, tiêu đề đã đủ rõ. */
+@media (max-width: 575.98px) { .page-head { margin-bottom: 1rem; } .page-head p { display: none; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 
 .site-footer { background: var(--night); color: #98a9c9; margin-top: 4rem; position: relative; }
@@ -487,3 +489,20 @@ section[id] { scroll-margin-top: 90px; }
 
 /* Ghi chú dài (lý do hoàn tiền...) chỉ hiện 3 dòng, di chuột để xem đủ. */
 .clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Trang chủ khách: đơn đang chạy, mỗi đơn một dòng, đơn chờ duyệt giá lên đầu. */
+.active-list { list-style: none; margin: 0; padding: 0; }
+.active-list li + li { border-top: 1px solid var(--line); }
+.active-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head side" "sub side" "bar side"; gap: .3rem 1.25rem; align-items: center; padding: .85rem .25rem; color: var(--ink); text-decoration: none; }
+.active-row > :nth-child(1) { grid-area: head; }
+.active-row > :nth-child(2) { grid-area: sub; }
+.active-row > .progress-thin { grid-area: bar; max-width: 420px; height: 5px; }
+.active-row .active-side { grid-area: side; display: flex; align-items: center; gap: .9rem; }
+.active-row:hover .code { color: var(--brand); }
+@media (max-width: 575.98px) {
+  .active-row { grid-template-columns: 1fr; grid-template-areas: "head" "sub" "bar" "side"; }
+  .active-row .active-side { justify-content: space-between; }
+}
+/* Đơn hủy / trả lại không thu tiền: giữ trong danh sách nhưng không tranh chú ý với đơn đang chạy. */
+.order-card.is-void { background: #fafbfd; }
+.order-card.is-void .price { color: var(--muted); font-size: 1.1rem; text-decoration: line-through; text-decoration-thickness: 1px; }

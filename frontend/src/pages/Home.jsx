@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
-import { dateTime, FLOW, money, STATUS } from '../format.js'
+import { dateTime, FLOW, money } from '../format.js'
 import { Empty, Field, Form, Loading, ServiceImage, StatusBadge } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
 
@@ -168,79 +168,43 @@ function Faq({ shop }) {
 function ActiveOrdersBanner() {
   const { data: orders } = useFetch('/orders/active', 60000)
   if (!orders?.length) return null
+  // Đơn cần khách làm gì (chờ duyệt giá) lên đầu, còn lại theo thứ tự máy chủ trả về.
+  const sorted = [...orders].sort((a, b) => (b.status === 'Quoted') - (a.status === 'Quoted'))
   const quoted = orders.filter((o) => o.status === 'Quoted')
   return (
-    <section className="mt-4" aria-label="Đơn hàng đang xử lý">
-      {quoted.map((o) => (
-        <div className="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-3 rounded-4 border border-warning-subtle shadow-sm mb-3" key={`q-${o.id}`} role="alert">
-          <div className="d-flex align-items-center gap-3">
-            <span className="icon-tile" style={{ background: '#fff3cd', color: '#997404' }}><i className="bi bi-bell-fill" aria-hidden="true" /></span>
-            <div>
-              <strong className="d-block">Đơn {o.code} đã cân/đếm xong — Chờ bạn xác nhận báo giá!</strong>
-              <span className="small">Giá thực tế: <strong>{money(o.total)}</strong> · {o.services}</span>
-            </div>
-          </div>
-          <Link className="btn btn-warning fw-bold" to={`/don-hang/${o.id}`}>Xem & Xác nhận ngay<i className="bi bi-arrow-right" aria-hidden="true" /></Link>
-        </div>
-      ))}
+    <section className="my-4" aria-label="Đơn hàng đang xử lý">
       <div className="card">
         <div className="card-pad">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <span className="icon-tile"><i className="bi bi-activity" aria-hidden="true" /></span>
-              <div>
-                <h2 className="h6 mb-0">Đơn hàng đang xử lý của bạn ({orders.length})</h2>
-                <small className="text-secondary">Tự động cập nhật tiến độ theo thời gian thực</small>
-              </div>
+          <div className="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <div>
+              <h2 className="h6 mb-0">Đơn đang xử lý ({orders.length})</h2>
+              {quoted.length > 0 && <small className="text-warning-emphasis fw-semibold"><i className="bi bi-bell-fill me-1" aria-hidden="true" />{quoted.length} đơn đã cân xong, chờ bạn xác nhận giá. Tiệm chỉ giặt sau khi bạn đồng ý.</small>}
             </div>
-            <Link className="btn btn-soft btn-sm" to="/don-hang">Tất cả đơn của tôi<i className="bi bi-arrow-right" aria-hidden="true" /></Link>
+            <Link className="small fw-semibold text-decoration-none text-nowrap" to="/don-hang">Tất cả đơn<i className="bi bi-arrow-right ms-1" aria-hidden="true" /></Link>
           </div>
-          <div className="d-grid gap-3">
-            {orders.slice(0, 2).map((o) => {
-              const step = FLOW.indexOf(o.status)
+          <ul className="active-list">
+            {sorted.slice(0, 3).map((o) => {
+              const step = Math.max(0, FLOW.indexOf(o.status))
               const returning = o.status === 'Returning'
               return (
-                <div className={`rounded-4 border p-3 ${o.status === 'Quoted' ? 'border-warning bg-warning bg-opacity-10' : 'bg-light bg-opacity-50'}`} key={o.id}>
-                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <Link className="code fs-6 text-decoration-none" to={`/don-hang/${o.id}`}>{o.code}</Link>
+                <li key={o.id}>
+                  <Link className="active-row" to={`/don-hang/${o.id}`}>
+                    <span className="d-flex flex-wrap align-items-center gap-2">
+                      <span className="code">{o.code}</span>
                       <StatusBadge value={o.status} />
                       {o.isOverdue && <span className="pill pill-danger">Quá hạn</span>}
-                      <span className="small text-secondary">{o.services}</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2">
+                    </span>
+                    <span className="small text-secondary text-truncate">{returning ? `Tiệm đang mang trả lại đồ, không thu tiền${o.returnAt ? ` · ${dateTime(o.returnAt)}` : ''}` : o.services}</span>
+                    {!returning && <span className="progress-thin" aria-label={`Bước ${step + 1}/${FLOW.length}`}><span style={{ width: `${((step + 1) / FLOW.length) * 100}%` }} /></span>}
+                    <span className="active-side">
                       <strong className="tnum">{money(o.total)}</strong>
-                      <Link className={`btn btn-sm ${o.status === 'Quoted' ? 'btn-warning' : 'btn-outline-primary'}`} to={`/don-hang/${o.id}`}>
-                        {o.status === 'Quoted' ? 'Xác nhận giá' : 'Chi tiết'}<i className="bi bi-arrow-right" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </div>
-                  {returning ? (
-                    <div className="small text-danger fw-semibold"><i className="bi bi-arrow-return-left me-1" aria-hidden="true" />Tiệm đang mang trả lại đồ (không thu tiền){o.returnAt && <> · Dự kiến lúc {dateTime(o.returnAt)}</>}.</div>
-                  ) : (
-                    <>
-                      <div className="d-md-none">
-                        <div className="d-flex justify-content-between small mb-1">
-                          <span className="fw-semibold text-primary">Bước {Math.max(1, step + 1)}/{FLOW.length}: {STATUS[o.status][0]}</span>
-                          <span className="text-secondary">{Math.round(((step + 1) / FLOW.length) * 100)}%</span>
-                        </div>
-                        <div className="progress-thin" aria-hidden="true"><span style={{ width: `${((step + 1) / FLOW.length) * 100}%` }} /></div>
-                      </div>
-                      <div className="d-none d-md-block overflow-auto">
-                        <ol className="steps" style={{ minWidth: 520 }}>
-                          {FLOW.map((s, i) => (
-                            <li key={s} className={i <= step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
-                              <i className={`bi bi-${STATUS[s][2]}`} aria-hidden="true" />{STATUS[s][0]}
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    </>
-                  )}
-                </div>
+                      <span className={`btn btn-sm ${o.status === 'Quoted' ? 'btn-warning' : 'btn-soft'}`}>{o.status === 'Quoted' ? 'Xác nhận giá' : 'Chi tiết'}</span>
+                    </span>
+                  </Link>
+                </li>
               )
             })}
-          </div>
+          </ul>
         </div>
       </div>
     </section>
@@ -278,8 +242,8 @@ export default function Home() {
 
   return (
     <>
-      <Hero services={services} shop={shop} staff={staff} />
       {user?.role === 'Customer' && <ActiveOrdersBanner />}
+      <Hero services={services} shop={shop} staff={staff} />
 
       <section id="bang-gia" className="section" aria-labelledby="price">
         <div className="section-head reveal"><span className="eyebrow">Bảng giá</span><h2 id="price">Dịch vụ & bảng giá</h2><p>Giá niêm yết rõ ràng, tính theo cân nặng hoặc số lượng thực tế.</p></div>

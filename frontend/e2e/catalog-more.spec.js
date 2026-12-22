@@ -199,13 +199,14 @@ test('CAT-HOME-LINKS: liên kết trang chủ khách/nhân viên, gợi ý, ẩn
   await login(page, 'customer')
   await page.goto('/')
   await expect(page.locator('footer a[href^="tel:"]').first()).toHaveAttribute('href', /^tel:\d+/)
-  await page.getByRole('link', { name: 'Xem & Xác nhận ngay' }).first().click()
+  // Đơn chờ duyệt giá đứng đầu danh sách đơn đang chạy, nút là 'Xác nhận giá'.
+  await page.locator('.active-row').filter({ has: page.locator('.btn', { hasText: /^Xác nhận giá$/ }) }).first().click()
   await expect(page).toHaveURL(/\/don-hang\/\d+$/)
   await page.goto('/')
   await page.getByRole('link', { name: order.code }).first().click()
   await expect(page).toHaveURL(new RegExp(`/don-hang/${order.id}$`))
   await page.goto('/')
-  await page.getByRole('link', { name: /Tất cả đơn của tôi/ }).click()
+  await page.getByRole('link', { name: /^Tất cả đơn/ }).click()
   await expect(page).toHaveURL(/\/don-hang$/)
 
   await page.goto('/')

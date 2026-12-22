@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
-import { dateTime, FLOW, localInput, money, PAYMENT, quantityStep, STATUS } from '../format.js'
+import { dateTime, ENDED, FLOW, localInput, money, PAYMENT, quantityStep, STATUS } from '../format.js'
 import { Avatar, Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
 
@@ -11,7 +11,7 @@ function CustomerList({ orders }) {
     <div className="row g-3 g-lg-4">
       {orders.map((o) => (
         <div className="col-md-6 col-xl-4" key={o.id}>
-          <Link className="card order-card" to={`/don-hang/${o.id}`}>
+          <Link className={`card order-card${ENDED.includes(o.status) && o.paymentStatus !== 'Paid' ? ' is-void' : ''}`} to={`/don-hang/${o.id}`}>
             <div className="card-pad d-flex flex-column gap-3 h-100">
               <div className="d-flex justify-content-between align-items-center gap-2">
                 <span className="code fs-5">{o.code}</span>
