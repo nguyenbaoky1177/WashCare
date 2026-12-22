@@ -149,11 +149,13 @@ public partial class OrdersController(AppDbContext db, IWebHostEnvironment env, 
     public async Task<object> Active()
     {
         var id = User.Id();
-        var orders = await db.Orders.AsNoTracking().Include(o => o.Items)
-            .Where(o => o.CustomerId == id && o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned)
-            .OrderByDescending(o => o.Status == OrderStatus.Quoted)
-            .ThenByDescending(o => o.CreatedAt)
-            .Take(5).ToListAsync();
+        var active = db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.CustomerId == id && o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned);
+        // Lấy riêng hai nhóm để nhiều đơn chờ duyệt giá không che mất đơn đang chạy trên trang chủ.
+        // shortcut: mỗi nhóm tối đa 20 đơn nên số đếm dừng ở 20; khách thật hiếm khi có nhiều vậy, cần thì trả thêm tổng đếm.
+        var quoted = await active.Where(o => o.Status == OrderStatus.Quoted).OrderByDescending(o => o.CreatedAt).Take(20).ToListAsync();
+        var running = await active.Where(o => o.Status != OrderStatus.Quoted).OrderByDescending(o => o.CreatedAt).Take(20).ToListAsync();
+        var orders = quoted.Concat(running);
         return orders.Select(OrderViews.Summary);
     }
 

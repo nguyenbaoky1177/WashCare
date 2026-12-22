@@ -41,8 +41,12 @@ class HomeOrdersSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final o in waiting) ...[
-          _QuoteCard(order: o, onTap: () => onOpen(o)),
+        // Một đơn chờ duyệt giá: thẻ đầy đủ. Nhiều đơn: gom một khối để không chiếm hết trang chủ.
+        if (waiting.length == 1) ...[
+          _QuoteCard(order: waiting.first, onTap: () => onOpen(waiting.first)),
+          const SizedBox(height: 10),
+        ] else if (waiting.length > 1) ...[
+          _QuoteGroupCard(orders: waiting, onOpen: onOpen, onSeeAll: onSeeAll),
           const SizedBox(height: 10),
         ],
         if (running.isNotEmpty) ...[
@@ -159,6 +163,123 @@ class _QuoteCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _QuoteGroupCard extends StatelessWidget {
+  const _QuoteGroupCard({
+    required this.orders,
+    required this.onOpen,
+    required this.onSeeAll,
+  });
+
+  final List<OrderModel> orders;
+  final ValueChanged<OrderModel> onOpen;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDarkTheme;
+    final ink = dark ? Colors.white : const Color(0xFF7A4A00);
+    final line = const Color(0xFFF0B429).withValues(alpha: 0.45);
+    final shown = orders.take(HomeOrdersSection.maxRows).toList();
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF3A2C0A) : const Color(0xFFFFF8E6),
+        borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+        border: Border.all(color: const Color(0xFFF0B429)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.scale_rounded,
+                      size: 18,
+                      color: Color(0xFFB7791F),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${orders.length} đơn chờ bạn xác nhận giá',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Tiệm đã cân đồ, chỉ giặt sau khi bạn đồng ý.',
+                  style: TextStyle(fontSize: 13, color: context.detailColor),
+                ),
+              ],
+            ),
+          ),
+          for (final o in shown) ...[
+            Divider(height: 1, color: line),
+            InkWell(
+              onTap: () => onOpen(o),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 11, 10, 11),
+                child: Row(
+                  children: [
+                    Text(
+                      o.displayCode,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: context.headingColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      o.formattedTotalPrice,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: context.detailColor,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Xác nhận',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB7791F),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFFB7791F),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (orders.length > shown.length) ...[
+            Divider(height: 1, color: line),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(foregroundColor: ink),
+                child: Text('Xem cả ${orders.length} đơn'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
