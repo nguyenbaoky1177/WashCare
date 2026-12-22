@@ -270,7 +270,7 @@ assert.equal(moved.deliveryAt, at(4, 10)) // giờ giao dời theo cùng khoản
 assert.ok((await notes(staff)).some((n) => n.orderId === ao.id && n.type === 'order.CustomerRescheduled'))
 
 // Admin phân công nhân viên; nhân viên nhận thông báo; nhân viên không tự điều chuyển cho người khác; có nhật ký
-const tmpStaff = await call('POST', '/api/admin/users', { token: admin, body: { email: `nv${Date.now()}@example.com`, password: 'Staff@123', fullName: 'NV Tạm', phone: '0911000111', role: 'Staff' } })
+const tmpStaff = await call('POST', '/api/admin/users', { token: admin, body: { email: `nhanvien.tam.${Date.now()}@example.com`, password: 'Staff@123', fullName: 'NV Tạm', phone: '0911000111', role: 'Staff' } })
 await call('POST', `/api/orders/${ao.id}/assign?staffId=${tmpStaff.id}`, { token: staff, expect: 403 })
 assert.equal((await call('POST', `/api/orders/${ao.id}/assign?staffId=${tmpStaff.id}`, { token: admin })).assignedStaffId, tmpStaff.id)
 const tmpToken = await login(tmpStaff.email, 'Staff@123')

@@ -5,8 +5,12 @@ import { Empty, Loading, PageHead, useFetch } from '../ui.jsx'
 const ACTIONS = {
   'user.create': 'Tạo tài khoản', 'user.update': 'Sửa tài khoản', 'service.create': 'Thêm dịch vụ', 'service.update': 'Sửa dịch vụ / giá',
   'service.delete': 'Xóa dịch vụ', 'service.deactivate': 'Ngừng dịch vụ', 'settings.update': 'Sửa cấu hình tiệm',
-  'order.override': 'Hoàn tác đơn', 'order.refund': 'Hoàn tiền', 'order.assign': 'Phân công',
+  'order.override': 'Hoàn tác đơn', 'order.refund': 'Hoàn tiền', 'order.assign': 'Phân công', 'shift.handover': 'Bàn giao ca',
 }
+const ENTITIES = { User: 'Tài khoản', Service: 'Dịch vụ', Order: 'Đơn', Settings: 'Cấu hình tiệm' }
+
+/** "Dịch vụ · Giặt sấy tiêu chuẩn"; cấu hình tiệm chỉ có một bản ghi nên không cần mã. */
+const target = (a) => a.entity === 'Settings' ? ENTITIES.Settings : `${ENTITIES[a.entity] ?? a.entity} · ${a.entityId}`
 
 /** Nhật ký thao tác quản trị: ai làm gì, lúc nào, trên đối tượng nào. */
 export default function AuditLog() {
@@ -31,7 +35,7 @@ export default function AuditLog() {
                   <td data-label="Thời gian" className="text-nowrap small">{dateTime(a.at)}</td>
                   <td data-label="Người thực hiện">{a.userName}</td>
                   <td data-label="Hành động"><span className="pill pill-info">{ACTIONS[a.action] ?? a.action}</span></td>
-                  <td data-label="Đối tượng" className="text-nowrap">{a.entityId}</td>
+                  <td data-label="Đối tượng">{target(a)}</td>
                   <td data-label="Chi tiết" className="small">{a.detail}</td>
                 </tr>
               ))}

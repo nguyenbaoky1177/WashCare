@@ -226,6 +226,7 @@ public class AuditLog
     [MaxLength(100)] public string UserName { get; set; } = "";
     [MaxLength(50)] public string Action { get; set; } = "";
     [MaxLength(30)] public string Entity { get; set; } = "";
-    [MaxLength(30)] public string EntityId { get; set; } = "";
+    // Có thể là email (tối đa 150) hoặc tên dịch vụ (100).
+    [MaxLength(150)] public string EntityId { get; set; } = "";
     [MaxLength(500)] public string Detail { get; set; } = "";
 }

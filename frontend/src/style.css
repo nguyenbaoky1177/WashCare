@@ -472,7 +472,7 @@ section[id] { scroll-margin-top: 90px; }
 .addr-chip[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
 .addr-chip small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 
-.attention { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.attention { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: .5rem; }
 .attention-item { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .55rem; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .55rem .75rem; color: var(--ink); }
 .attention-item i { grid-row: span 2; font-size: 1.15rem; color: var(--muted); }
 .attention-item span { font-weight: 700; font-size: 1.05rem; line-height: 1.1; }

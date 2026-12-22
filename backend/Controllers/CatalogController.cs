@@ -99,7 +99,7 @@ public class CatalogController(AppDbContext db) : ApiBase
         var oldImg = s.ImageUrl;
         var (oldPrice, oldActive) = (s.Price, s.IsActive);
         r.CopyTo(s);
-        db.Audit(User, await MyName(), "service.update", "Service", id, $"{s.Name}: giá {oldPrice:#,0} → {s.Price:#,0}đ{(oldActive != s.IsActive ? (s.IsActive ? "; mở lại" : "; ngừng cung cấp") : "")}");
+        db.Audit(User, await MyName(), "service.update", "Service", s.Name, $"{s.Name}: giá {oldPrice:#,0} → {s.Price:#,0}đ{(oldActive != s.IsActive ? (s.IsActive ? "; mở lại" : "; ngừng cung cấp") : "")}");
         await db.SaveChangesAsync();
         if (!string.IsNullOrEmpty(oldImg) && oldImg != s.ImageUrl) Uploads.DeleteIfUploaded(oldImg, env.ContentRootPath);
         return s;
@@ -114,7 +114,7 @@ public class CatalogController(AppDbContext db) : ApiBase
         var oldImg = s.ImageUrl;
         var used = await db.OrderItems.AnyAsync(i => i.ServiceId == id);
         if (used) s.IsActive = false; else db.Services.Remove(s);
-        db.Audit(User, await MyName(), used ? "service.deactivate" : "service.delete", "Service", id, s.Name);
+        db.Audit(User, await MyName(), used ? "service.deactivate" : "service.delete", "Service", s.Name, $"#{id}");
         await db.SaveChangesAsync();
         if (!used) Uploads.DeleteIfUploaded(oldImg, env.ContentRootPath);
         return Ok(new { message = used ? "Dịch vụ đã có đơn hàng nên được chuyển sang ngừng cung cấp." : "Đã xóa dịch vụ." });
