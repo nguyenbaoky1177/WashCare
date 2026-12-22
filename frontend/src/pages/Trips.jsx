@@ -5,6 +5,8 @@ import { useApp } from '../context.jsx'
 import { dateTime, money } from '../format.js'
 import { Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge, useFetch } from '../ui.jsx'
 
+const PAGE_SIZE = 60
+
 const TABS = [
   { key: 'pickup', title: 'Đi lấy', icon: 'box-arrow-up', time: 'pickupAt', match: (o) => o.status === 'Pending', empty: 'Không có đơn chờ lấy.', batchable: true },
   { key: 'weigh', title: 'Cân & báo giá', icon: 'speedometer2', time: 'deliveryAt', match: (o) => o.status === 'Received', empty: 'Không có đồ chờ cân.' },
@@ -222,6 +224,8 @@ export default function Trips() {
   const [area, setArea] = useState('')
   const [onlyLate, setOnlyLate] = useState(false)
   const [onlyMine, setOnlyMine] = useState(false)
+  // Giờ cao điểm có hàng nghìn đơn mở: chỉ dựng 60 thẻ đầu (sớm nhất), lọc/tìm/gom vẫn chạy trên toàn bộ.
+  const [more, setMore] = useState({ key: '', count: PAGE_SIZE })
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState(null)
@@ -270,6 +274,10 @@ export default function Trips() {
       && (!needle || o.code.toLowerCase().includes(needle) || o.contactName.toLowerCase().includes(needle)
         || o.phone.includes(needle) || o.address.toLowerCase().includes(needle)))
     .sort((a, b) => (a[activeTab.time] || a.deliveryAt).localeCompare(b[activeTab.time] || b.deliveryAt))
+
+  // Đổi tab/bộ lọc thì quay về 60 thẻ đầu.
+  const filterKey = [tab, area, onlyLate, onlyMine, needle].join('|')
+  const shown = more.key === filterKey ? more.count : PAGE_SIZE
 
   const canBatch = (o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done' || o.status === 'Delivering')
   const eligibleBatch = filtered.filter(canBatch)
@@ -377,7 +385,7 @@ export default function Trips() {
             <div className="card"><Empty icon={activeTab.icon} title={q || area || onlyLate ? 'Không tìm thấy đơn phù hợp' : activeTab.empty} /></div>
           ) : (
             <div className="row g-3">
-              {filtered.map((o) => {
+              {filtered.slice(0, shown).map((o) => {
                 const canSelect = activeTab.batchable && (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done' || o.status === 'Delivering')
                 return (
                   <div className="col-md-6 col-xxl-4" key={o.id}>
@@ -385,6 +393,13 @@ export default function Trips() {
                   </div>
                 )
               })}
+              {filtered.length > shown && (
+                <div className="col-12 text-center">
+                  <button type="button" className="btn btn-soft" onClick={() => setMore({ key: filterKey, count: shown + PAGE_SIZE })}>
+                    Xem thêm {Math.min(PAGE_SIZE, filtered.length - shown)} chuyến (còn {filtered.length - shown})
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>
