@@ -138,6 +138,12 @@ class _OrderPageState extends State<OrderPage> {
         // Dịch vụ đã ngừng không có trong bảng giá: bỏ qua, khách thấy ngay ở bước chọn dịch vụ.
         if (_quantities.containsKey(e.key)) _quantities[e.key] = e.value;
       }
+      // Món chọn sẵn lên đầu danh sách: nằm cuối bảng giá thì khách không thấy mình đã chọn gì.
+      final picked = widget.initialQuantities.keys.toSet();
+      _services = [
+        ..._services.where((s) => picked.contains(s.id)),
+        ..._services.where((s) => !picked.contains(s.id)),
+      ];
     } catch (_) {
       if (mounted) {
         _loadError = 'Không tải được bảng giá. Kiểm tra kết nối và thử lại.';

@@ -33,6 +33,7 @@ class WashCareApp extends StatelessWidget {
           title: 'WashCare',
           debugShowCheckedModeBanner: false,
           navigatorKey: AppNav.navigatorKey,
+          navigatorObservers: [_UnfocusOnPush()],
           scaffoldMessengerKey: AppNav.messengerKey,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
@@ -157,5 +158,13 @@ class AuthGate extends StatelessWidget {
             : const AuthPage();
       },
     );
+  }
+}
+
+/// Ẩn bàn phím khi mở màn mới: không thì lúc quay lại, ô đang gõ (vd. tìm dịch vụ) tự bật bàn phím che nửa màn hình.
+class _UnfocusOnPush extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 }
