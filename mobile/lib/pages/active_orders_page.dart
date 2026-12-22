@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../core/realtime_service.dart';
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
-import '../core/app_settings.dart';
 import '../core/design_tokens.dart';
 import '../core/order_service.dart';
 import '../core/review_service.dart';
@@ -334,7 +333,7 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppSettings.text(context, 'Đơn hàng', 'Orders'),
+                      'Đơn hàng',
                       style: TextStyle(
                         color: context.headingColor,
                         fontSize: 26,

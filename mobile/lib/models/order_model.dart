@@ -209,20 +209,18 @@ class OrderModel {
       totalPrice > 0 &&
       !isCodCollected;
 
-  String get statusDisplayName => statusLabel();
-
-  String statusLabel({bool english = false}) => switch (status) {
-    'pending' => english ? 'Awaiting pickup' : 'Chờ lấy đồ',
-    'received' => english ? 'Picked up' : 'Đã lấy đồ',
-    'quoted' => english ? 'Awaiting quote approval' : 'Chờ xác nhận giá',
-    'confirmed' => english ? 'Confirmed' : 'Đã xác nhận',
-    'washing' => english ? 'Washing' : 'Đang giặt',
-    'done' => english ? 'Ready to deliver' : 'Đã giặt xong',
-    'delivering' => english ? 'Out for delivery' : 'Đang giao hàng',
-    'completed' => english ? 'Completed' : 'Hoàn thành',
-    'returning' => english ? 'Returning items' : 'Đang trả đồ',
-    'returned' => english ? 'Returned' : 'Đã trả đồ',
-    'cancelled' => english ? 'Cancelled' : 'Đã hủy',
+  String get statusDisplayName => switch (status) {
+    'pending' => 'Chờ lấy đồ',
+    'received' => 'Đã lấy đồ',
+    'quoted' => 'Chờ xác nhận giá',
+    'confirmed' => 'Đã xác nhận',
+    'washing' => 'Đang giặt',
+    'done' => 'Đã giặt xong',
+    'delivering' => 'Đang giao hàng',
+    'completed' => 'Hoàn thành',
+    'returning' => 'Đang trả đồ',
+    'returned' => 'Đã trả đồ',
+    'cancelled' => 'Đã hủy',
     _ => status,
   };
 

@@ -37,8 +37,9 @@ class WashCareApp extends StatelessWidget {
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
           themeMode: settings.dark ? ThemeMode.dark : ThemeMode.light,
-          locale: settings.locale,
-          supportedLocales: const [Locale('vi'), Locale('en')],
+          // App chỉ có tiếng Việt (giống Website); locale dùng cho lịch, giờ của Material.
+          locale: const Locale('vi'),
+          supportedLocales: const [Locale('vi')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,

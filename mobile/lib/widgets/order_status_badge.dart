@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
-import '../core/app_settings.dart';
 import '../models/order_model.dart';
 
 /// Badge trạng thái theo phong cách `.pill` của Web WashCare (nền pastel + chấm màu 6px).
@@ -28,13 +27,8 @@ class OrderStatusBadge extends StatelessWidget {
     final color = context.isDarkTheme
         ? Color.lerp(order.statusColor, Colors.white, 0.45)!
         : order.statusColor;
-    final english = Localizations.localeOf(context).languageCode == 'en';
     final label = Text(
-      AppSettings.text(
-        context,
-        order.statusDisplayName,
-        order.statusLabel(english: english),
-      ),
+      order.statusDisplayName,
       style: TextStyle(
         color: color,
         fontWeight: FontWeight.w700,

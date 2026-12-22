@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
-import 'app_settings.dart';
 
 class VietQrHelper {
   // Cấu hình tài khoản ngân hàng nhận tiền của tiệm WashCare
@@ -86,11 +85,7 @@ class VietQrHelper {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          AppSettings.text(
-                            context,
-                            'Thanh toán VietQR',
-                            'VietQR Payment',
-                          ),
+                          'Thanh toán VietQR',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -107,11 +102,7 @@ class VietQrHelper {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  AppSettings.text(
-                    context,
-                    'Quét mã bằng app ngân hàng bất kỳ để tự động điền số tiền & nội dung chuyển khoản.',
-                    'Scan with any banking app to automatically fill amount & memo.',
-                  ),
+                  'Quét mã bằng app ngân hàng bất kỳ để tự động điền số tiền & nội dung chuyển khoản.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: ctx.mutedColor),
                 ),
@@ -169,11 +160,7 @@ class VietQrHelper {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                AppSettings.text(
-                                  context,
-                                  'Mã QR thanh toán',
-                                  'Payment QR',
-                                ),
+                                'Mã QR thanh toán',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -207,18 +194,14 @@ class VietQrHelper {
                     children: [
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(context, 'Ngân hàng', 'Bank'),
+                        label: 'Ngân hàng',
                         value: bankName,
                         copyValue: bankName,
                       ),
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(
-                          context,
-                          'Số tài khoản',
-                          'Account No',
-                        ),
+                        label: 'Số tài khoản',
                         value: accountNo,
                         copyValue: accountNo,
                         isBold: true,
@@ -227,18 +210,14 @@ class VietQrHelper {
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(
-                          context,
-                          'Chủ tài khoản',
-                          'Account Name',
-                        ),
+                        label: 'Chủ tài khoản',
                         value: accountName,
                         copyValue: accountName,
                       ),
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(context, 'Số tiền', 'Amount'),
+                        label: 'Số tiền',
                         value: formattedAmount,
                         copyValue: amount.toStringAsFixed(0),
                         isBold: true,
@@ -247,11 +226,7 @@ class VietQrHelper {
                       const Divider(height: 16),
                       _buildCopyableRow(
                         context: ctx,
-                        label: AppSettings.text(
-                          context,
-                          'Nội dung CK',
-                          'Transfer memo',
-                        ),
+                        label: 'Nội dung CK',
                         value: transferContent,
                         copyValue: transferContent,
                         isBold: true,
@@ -277,11 +252,7 @@ class VietQrHelper {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppSettings.text(
-                              context,
-                              'Cảm ơn bạn! Tiệm sẽ xác nhận thanh toán khi nhận được tiền.',
-                              'Thank you! The store will confirm once payment is received.',
-                            ),
+                            'Cảm ơn bạn! Tiệm sẽ xác nhận thanh toán khi nhận được tiền.',
                           ),
                           backgroundColor: const Color(0xFF16845B),
                         ),
@@ -289,11 +260,7 @@ class VietQrHelper {
                     },
                     icon: const Icon(Icons.check_circle_outline),
                     label: Text(
-                      AppSettings.text(
-                        context,
-                        'Tôi đã chuyển khoản thành công',
-                        'I have completed the transfer',
-                      ),
+                      'Tôi đã chuyển khoản thành công',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -339,13 +306,7 @@ class VietQrHelper {
             Clipboard.setData(ClipboardData(text: copyValue));
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(
-                  AppSettings.text(
-                    context,
-                    'Đã sao chép "$copyValue" vào bộ nhớ tạm',
-                    'Copied "$copyValue" to clipboard',
-                  ),
-                ),
+                content: Text('Đã sao chép "$copyValue" vào bộ nhớ tạm'),
                 duration: const Duration(seconds: 2),
               ),
             );
@@ -358,7 +319,7 @@ class VietQrHelper {
                 Icon(Icons.copy, size: 14, color: context.accentColor),
                 const SizedBox(width: 3),
                 Text(
-                  AppSettings.text(context, 'Chép', 'Copy'),
+                  'Chép',
                   style: TextStyle(
                     fontSize: 11,
                     color: context.accentColor,

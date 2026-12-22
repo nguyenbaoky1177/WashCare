@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_colors.dart';
-import '../../core/app_settings.dart';
 import '../../core/design_tokens.dart';
 import '../../models/models.dart';
 import '../washcare_ui.dart';
@@ -102,7 +101,7 @@ class _ServiceCatalogState extends State<ServiceCatalog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppSettings.text(context, 'Bảng giá dịch vụ', 'Price list'),
+          'Bảng giá dịch vụ',
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,

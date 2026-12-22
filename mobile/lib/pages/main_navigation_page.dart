@@ -7,7 +7,6 @@ import '../core/realtime_service.dart';
 import '../core/push_service.dart';
 import '../core/app_nav.dart';
 import '../core/app_colors.dart';
-import '../core/app_settings.dart';
 import '../core/design_tokens.dart';
 import 'account_page.dart';
 import 'active_orders_page.dart';
@@ -69,21 +68,9 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     final dark = context.isDarkTheme;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
     final items = [
-      (
-        Icons.home_outlined,
-        Icons.home_rounded,
-        AppSettings.text(context, 'Trang chủ', 'Home'),
-      ),
-      (
-        Icons.receipt_long_outlined,
-        Icons.receipt_long_rounded,
-        AppSettings.text(context, 'Đơn hàng', 'Orders'),
-      ),
-      (
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        AppSettings.text(context, 'Tài khoản', 'Account'),
-      ),
+      (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
+      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Đơn hàng'),
+      (Icons.person_outline_rounded, Icons.person_rounded, 'Tài khoản'),
     ];
 
     return Scaffold(
