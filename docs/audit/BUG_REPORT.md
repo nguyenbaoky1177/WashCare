@@ -75,7 +75,7 @@
 | R3-05 | P2 | Màn Đặt đơn Mobile một trang dài, không xem lại trước khi đặt | Đã sửa (3 bước) |
 | R3-06 | P3 | Chi tiết đơn: không gọi tiệm được ở đa số trạng thái; QR lớn cho cả đơn tiền mặt | Đã sửa |
 | R3-07 | P3 | Thông báo "chờ xác nhận" cũ vẫn trên thanh thông báo sau khi đã đồng ý | Đã sửa: 1 thông báo/đơn, gỡ khi mở đơn và khi đăng xuất (kiểm trên emulator, trừ đăng xuất) |
-| R3-08 | P3 | Enter ở ô mật khẩu Mobile không đăng nhập | Đã sửa (chỉ đọc code + analyze, chưa bấm trên emulator) |
+| R3-08 | P3 | Enter ở ô mật khẩu Mobile không đăng nhập | Đã sửa, kiểm trên emulator (`mobile-after/52-enter-login-done`) |
 | R3-09 | P2 | Thanh đặt đơn Mobile tràn 225px ở màn 320px khi tăng cỡ chữ hệ thống (widget test cũ kiểm một widget không còn dùng) | Đã sửa, có widget test |
 | R3-10 | P3 | Câu lỗi mạng/5xx khác nhau giữa Web và Mobile; đánh giá đơn thất bại không nói lý do | Đã sửa |
 | R3-11 | P3 | Code chết: 3 file Mobile không ai dùng, thư mục windows/linux/macos/web của Flutter | Đã xóa |

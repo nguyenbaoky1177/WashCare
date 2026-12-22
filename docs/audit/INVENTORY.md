@@ -30,7 +30,7 @@ Bằng chứng: `E2E` = `frontend/e2e/*.spec.js` (Playwright, Edge), `SMOKE` = `
 
 | Mã | Màn | Nhóm thao tác | Trạng thái | Bằng chứng |
 |---|---|---|---|---|
-| M01 | Đăng nhập / Đăng ký / Quên mật khẩu | Đăng nhập, "Xong" trên bàn phím để gửi, đăng ký, OTP | PASS (đăng nhập) · PASS-API (OTP) | EMU đợt 2–3 |
+| M01 | Đăng nhập / Đăng ký / Quên mật khẩu | Đăng nhập, "Xong" trên bàn phím để gửi, đăng ký, OTP | PASS (đăng nhập, Enter để gửi) · PASS-API (OTP) | EMU đợt 2–3 |
 | M02 | Trang chủ | Đặt đơn ngay, đơn đang xử lý, tìm/lọc dịch vụ, thẻ bật thông báo | PASS | EMU `mobile-after/01,02,51` |
 | M03 | Đặt đơn (3 bước) | Chọn dịch vụ, Tiếp tục, địa chỉ, giờ (khóa ngày nghỉ), xem lại, Back lùi bước, đặt | PASS (trừ bộ chọn ngày khi có ngày nghỉ) | EMU `40–43`; widget test thanh đặt đơn |
 | M04 | Đơn hàng (tab) | Lọc, kéo làm mới, giữ dữ liệu khi lỗi | PASS | EMU đợt 2 (`21-offline-orders`) |

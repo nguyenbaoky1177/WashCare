@@ -22,7 +22,7 @@
 | 14 | Documentation | PASS | README, `mobile/README.md`, `ACCEPTANCE_REPORT.md` |
 | 15 | Final acceptance | PASS | `ACCEPTANCE_REPORT.md` |
 
-**Việc tiếp theo:** bấm thử trên emulator Enter-đăng nhập và bộ chọn ngày có ngày nghỉ; tách `home_page.dart` / `OrderDetail.jsx`; E2E cho tải ảnh, CSV, hoàn tiền; push trên máy thật.
+**Việc tiếp theo:** bấm thử bộ chọn ngày có ngày nghỉ trên emulator; tách `home_page.dart` / `OrderDetail.jsx`; E2E cho tải ảnh, CSV, hoàn tiền; push trên máy thật.
 
 ## Cách dựng lại môi trường kiểm thử (không đụng DB thật)
 

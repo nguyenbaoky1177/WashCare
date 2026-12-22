@@ -46,10 +46,9 @@ Mọi kiểm thử chạy trên DB riêng `GiatUiDb_Audit` (backend cổng 5090)
 - Gom chuyến.
 - Hoàn tiền và hoàn tác.
 - Đổi mật khẩu trong app.
-- Enter để đăng nhập trên Mobile.
 - Đăng xuất gỡ thông báo.
 
-Các mục này đã kiểm qua API, trừ hai mục Mobile cuối.
+Các mục này đã kiểm qua API, trừ mục Mobile cuối. Enter để đăng nhập đã kiểm trên emulator (`mobile-after/52`).
 
 ## C. Code
 
