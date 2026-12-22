@@ -31,7 +31,7 @@ test('CUS-ORDER: khách chọn dịch vụ, đặt đơn qua giao diện, đơn 
   await page.goto('/')
   await page.getByRole('button', { name: /^Chọn Giặt sấy tiêu chuẩn/ }).first().click()
   await page.goto('/dat-don')
-  await page.getByLabel('Địa chỉ').fill('99 Đường E2E, Quận 1')
+  await page.getByRole('textbox', { name: 'Địa chỉ' }).fill('99 Đường E2E, Quận 1')
   await page.getByRole('button', { name: /Xem lại & đặt đơn/ }).first().click()
   await page.getByRole('button', { name: /Xác nhận đặt đơn/ }).click()
   await expect(page).toHaveURL(/\/don-hang\/\d+/)

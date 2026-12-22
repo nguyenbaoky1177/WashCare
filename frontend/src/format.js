@@ -5,6 +5,9 @@ export const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 
 
 export const FLOW = ['Pending', 'Received', 'Quoted', 'Washing', 'Done', 'Delivering', 'Completed']
 // Màu trạng thái dùng chung với Mobile (mobile/lib/models/order_model.dart → statusColor).
+/** Đơn đã dừng (hủy hoặc trả lại đồ): không còn giá tạm tính hay thao tác thanh toán. */
+export const ENDED = ['Cancelled', 'Returning', 'Returned']
+
 export const STATUS = {
   Pending: ['Chờ lấy đồ', 'secondary', 'hourglass-split'],
   Received: ['Đã lấy đồ', 'info', 'bag-check'],

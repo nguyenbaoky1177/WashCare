@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { login } from './helpers.js'
 
 // Luồng đầy đủ qua giao diện, mỗi vai trò một phiên trình duyệt riêng (như hai người dùng thật).
+test.describe.configure({ timeout: 120_000 }) // 3 phiên trình duyệt, ~15 bước mỗi luồng
 test('FLOW-01: khách đặt → NV lấy, cân, báo giá → khách đồng ý → NV giặt, giao, thu tiền → đối soát', async ({ browser }) => {
   const customer = await (await browser.newContext()).newPage()
   const staff = await (await browser.newContext()).newPage()
@@ -11,7 +12,7 @@ test('FLOW-01: khách đặt → NV lấy, cân, báo giá → khách đồng ý
   await customer.goto('/')
   await customer.getByRole('button', { name: /^Chọn Giặt sấy tiêu chuẩn/ }).first().click()
   await customer.goto('/dat-don')
-  await customer.getByLabel('Địa chỉ').fill('12 Đường Luồng Đầy Đủ, Quận 3')
+  await customer.getByRole('textbox', { name: 'Địa chỉ' }).fill('12 Đường Luồng Đầy Đủ, Quận 3')
   await customer.getByRole('button', { name: /Xem lại & đặt đơn/ }).first().click()
   await customer.getByRole('button', { name: /Xác nhận đặt đơn/ }).click()
   await customer.waitForURL(/\/don-hang\/\d+/)
@@ -61,7 +62,7 @@ test('FLOW-02: khách từ chối báo giá → tiệm trả lại đồ, không
   await customer.goto('/')
   await customer.getByRole('button', { name: /^Chọn Giặt sấy tiêu chuẩn/ }).first().click()
   await customer.goto('/dat-don')
-  await customer.getByLabel('Địa chỉ').fill('5 Đường Từ Chối, Quận 5')
+  await customer.getByRole('textbox', { name: 'Địa chỉ' }).fill('5 Đường Từ Chối, Quận 5')
   await customer.getByRole('button', { name: /Xem lại & đặt đơn/ }).first().click()
   await customer.getByRole('button', { name: /Xác nhận đặt đơn/ }).click()
   await customer.waitForURL(/\/don-hang\/\d+/)
