@@ -77,6 +77,8 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             .FirstOrDefaultAsync(o => o.Id == id && (staff || o.CustomerId == userId));
     }
 
+    private async Task<string> MyName() => (await db.Users.FindAsync(User.Id()))!.FullName;
+
     private async Task AddHistory(Order o, string note)
     {
         var userId = User.Id();
@@ -586,6 +588,8 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         ApplyRowVersion(o);
         (o.PaymentStatus, o.PaymentMethod) = (r.Status, r.Method);
         o.PaidAt = r.Status == PaymentStatus.Paid ? DateTime.Now : null;
+        // Người xác nhận thu tiền: dùng để đối soát tiền mặt cuối ngày theo nhân viên.
+        o.PaidByName = r.Status == PaymentStatus.Paid ? await MyName() : "";
         await AddHistory(o, r.Status == PaymentStatus.Paid
             ? $"Đã thu {o.Total:#,0}đ ({(r.Method == PaymentMethod.Cash ? "tiền mặt" : "chuyển khoản")})"
             : "Chưa nhận được tiền chuyển khoản");
@@ -607,6 +611,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         o.PaymentMethod = PaymentMethod.Cash;
         o.PaymentStatus = PaymentStatus.Paid;
         o.PaidAt = DateTime.Now;
+        o.PaidByName = await MyName();
         if (OrderFlow.CheckTransition(o, OrderStatus.Completed) is { } stErr) return Fail(stErr);
         o.Status = OrderStatus.Completed;
         await AddHistory(o, $"Đã giao đồ & thu {o.Total:#,0}đ (tiền mặt)");
@@ -728,6 +733,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         {
             order.PaymentStatus = PaymentStatus.Paid;
             order.PaidAt = now;
+            order.PaidByName = await MyName();
         }
         await AddHistory(order, $"Nhận đơn tại quầy (đã cân/đếm trực tiếp, tổng {order.Total:#,0}đ){(r.PaidNow ? " · Đã thanh toán ngay" : "")}");
         db.Orders.Add(order);
@@ -802,6 +808,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
             notes.Add("đặt lại thanh toán về Chưa thanh toán");
             o.PaymentStatus = PaymentStatus.Unpaid;
             o.PaidAt = null;
+            o.PaidByName = "";
         }
         if (notes.Count == 0) return Fail("Không có thay đổi nào cần hoàn tác.");
         await AddHistory(o, $"[Admin hoàn tác] {string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");

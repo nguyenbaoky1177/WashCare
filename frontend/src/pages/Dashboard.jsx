@@ -1,10 +1,57 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { localInput, money, STATUS } from '../format.js'
 import { CardTitle, Loading, PageHead, StatusBadge, useFetch } from '../ui.jsx'
 
 const day = (offset) => { const d = new Date(); d.setDate(d.getDate() - offset); return localInput(d).slice(0, 10) }
 const shortDate = (s) => s.split('-').reverse().slice(0, 2).join('/')
 const RANGES = [['Hôm nay', 0], ['7 ngày', 6], ['30 ngày', 29], ['90 ngày', 89]]
+
+const timeOf = (s) => new Date(s).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+
+/** Đối soát cuối ngày: ai đã thu bao nhiêu tiền mặt/chuyển khoản, hoàn tiền trong ngày. */
+function Cashbook() {
+  const [date, setDate] = useState(day(0))
+  const { data, error } = useFetch(`/admin/cashbook?date=${date}`)
+  return (
+    <div className="card mb-4"><div className="card-pad">
+      <CardTitle icon="wallet2" title="Đối soát tiền trong ngày">
+        <input type="date" className="form-control form-control-sm w-auto" aria-label="Ngày đối soát" value={date} max={day(0)} onChange={(e) => e.target.value && setDate(e.target.value)} />
+      </CardTitle>
+      {error && <div className="alert alert-danger mb-0">{error}</div>}
+      {!data ? (!error && <Loading />) : (
+        <>
+          <div className="row g-2 mb-3">
+            {[['Tiền mặt đã thu', data.cash], ['Chuyển khoản', data.transfer], ['Hoàn tiền', data.refund]].map(([label, v]) => (
+              <div className="col-4" key={label}><div className="text-secondary small">{label}</div><div className="fw-bold tnum">{money(v)}</div></div>
+            ))}
+          </div>
+          {data.byCollector.length === 0 ? <p className="text-secondary mb-0">Chưa có khoản thu nào trong ngày này.</p> : (
+            <div className="table-responsive">
+              <table className="table table-sm align-middle mb-0">
+                <thead><tr><th>Người thu</th><th className="text-end">Số đơn</th><th className="text-end">Tiền mặt cần nộp</th><th className="text-end">Chuyển khoản</th></tr></thead>
+                <tbody>
+                  {data.byCollector.map((c) => (
+                    <tr key={c.name}><td>{c.name}</td><td className="text-end tnum">{c.orders}</td><td className="text-end tnum fw-semibold">{money(c.cash)}</td><td className="text-end tnum">{money(c.transfer)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.payments.length > 0 && (
+            <details className="mt-3">
+              <summary className="small fw-semibold">Chi tiết {data.payments.length} khoản thu{data.refunds.length > 0 ? ` · ${data.refunds.length} khoản hoàn` : ''}</summary>
+              <ul className="list-unstyled small mt-2 mb-0">
+                {data.payments.map((p) => <li key={p.id} className="d-flex justify-content-between gap-2 py-1 border-bottom"><span>{timeOf(p.paidAt)} · <Link to={`/don-hang/${p.id}`}>{p.code}</Link> · {p.paymentMethod === 'Cash' ? 'Tiền mặt' : 'Chuyển khoản'} · {p.paidByName || 'Chưa rõ'}</span><strong className="tnum">{money(p.total)}</strong></li>)}
+                {data.refunds.map((r) => <li key={`r${r.id}`} className="d-flex justify-content-between gap-2 py-1 border-bottom text-danger"><span>{timeOf(r.refundedAt)} · Hoàn {r.code} · {r.refundNote}</span><strong className="tnum">-{money(r.refundAmount)}</strong></li>)}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </div></div>
+  )
+}
 
 const Bar = ({ share }) => <div className="progress-thin" aria-hidden="true"><span style={{ width: `${share * 100}%` }} /></div>
 
@@ -61,6 +108,8 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
+
+          <Cashbook />
 
           <div className="card mb-4"><div className="card-pad">
             <CardTitle icon="bar-chart-line" title="Doanh thu theo ngày"><span className="small text-secondary d-none d-sm-inline">Rê chuột vào cột để xem chi tiết</span></CardTitle>

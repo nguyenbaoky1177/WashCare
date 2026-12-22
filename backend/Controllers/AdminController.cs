@@ -124,6 +124,38 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
     }
 
     /// <summary>Doanh thu tính theo ngày thu tiền (đơn đã thanh toán).</summary>
+    /// <summary>
+    /// Sổ quỹ một ngày: tiền đã thu theo người thu và hình thức (đối soát tiền mặt nhân viên nộp lại),
+    /// kèm hoàn tiền trong ngày. Tính theo thời điểm xác nhận thu, không theo ngày đặt đơn.
+    /// </summary>
+    [HttpGet("cashbook")]
+    public async Task<object> Cashbook(DateOnly? date)
+    {
+        var d = date ?? DateOnly.FromDateTime(DateTime.Today);
+        var (a, b) = (d.ToDateTime(TimeOnly.MinValue), d.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var paid = await db.Orders.AsNoTracking().Where(o => o.PaymentStatus == PaymentStatus.Paid && o.PaidAt >= a && o.PaidAt < b)
+            .OrderBy(o => o.PaidAt).Select(o => new { o.Id, o.Code, o.ContactName, o.Total, o.PaymentMethod, o.PaidAt, o.PaidByName }).ToListAsync();
+        var refunds = await db.Orders.AsNoTracking().Where(o => o.RefundedAt >= a && o.RefundedAt < b)
+            .Select(o => new { o.Id, o.Code, o.RefundAmount, o.RefundNote, o.RefundedAt }).ToListAsync();
+        return new
+        {
+            date = d,
+            cash = paid.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
+            transfer = paid.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
+            refund = refunds.Sum(o => o.RefundAmount),
+            // Đơn thu trước khi có cột người thu: ghi "Chưa rõ" để vẫn đối soát được tổng.
+            byCollector = paid.GroupBy(o => string.IsNullOrEmpty(o.PaidByName) ? "Chưa rõ" : o.PaidByName)
+                .Select(g => new
+                {
+                    name = g.Key, orders = g.Count(),
+                    cash = g.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
+                    transfer = g.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
+                }).OrderByDescending(x => x.cash),
+            payments = paid,
+            refunds,
+        };
+    }
+
     [HttpGet("stats")]
     public async Task<IActionResult> Stats(DateOnly? from, DateOnly? to)
     {
@@ -141,12 +173,7 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
         var now = DateTime.Now;
         var openOrders = await db.Orders.AsNoTracking()
             .Where(o => o.Status != OrderStatus.Completed && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned).ToListAsync();
-        var overdueCount = openOrders.Count(o => o.Status switch
-        {
-            OrderStatus.Pending => o.PickupAt < now,
-            OrderStatus.Returning => (o.ReturnAt ?? o.DeliveryAt) < now,
-            _ => o.DeliveryAt < now,
-        });
+        var overdueCount = openOrders.Count(o => OrderFlow.IsOverdue(o, now));
         var returnedInPeriod = periodOrders.Count(o => o.Status == OrderStatus.Returned);
         var rated = periodOrders.Where(o => o.Rating != null).ToList();
         var refundTotal = paid.Sum(o => o.RefundAmount);

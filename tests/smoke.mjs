@@ -109,6 +109,10 @@ await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: cash, ex
 await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Completed' }, expect: 400 })
 const before = await call('GET', '/api/admin/stats', { token: admin })
 await call('POST', `/api/orders/${o.id}/payment`, { token: staff, body: pay })
+// Sổ quỹ ghi đúng người thu (đối soát cuối ngày) và chỉ admin xem được
+const cashbook = await call('GET', '/api/admin/cashbook', { token: admin })
+assert.equal(cashbook.payments.find((x) => x.id === o.id).paidByName, 'Nhân viên Lan')
+await call('GET', '/api/admin/cashbook', { token: staff, expect: 403 })
 const done = await call('POST', `/api/orders/${o.id}/status`, { token: staff, body: { status: 'Completed' } })
 assert.equal(done.history.at(-1).status, 'Completed')
 const after = await call('GET', '/api/admin/stats', { token: admin })
