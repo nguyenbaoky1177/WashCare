@@ -4,12 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
-import '../core/app_settings.dart';
 import '../core/design_tokens.dart';
 import '../core/profile_cache.dart';
 import '../core/settings_service.dart';
 import '../models/models.dart';
-import '../widgets/settings/theme_language_bottom_sheet.dart';
+import '../widgets/settings/theme_bottom_sheet.dart';
 import '../widgets/push_denied_card.dart';
 import '../widgets/washcare_illustrations.dart';
 import '../widgets/washcare_ui.dart';
@@ -141,9 +140,15 @@ class _AccountPageState extends State<AccountPage> {
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Lưu thay đổi'),
+              // Họ tên bắt buộc: không cho bấm Lưu khi để trống (trước đây đóng mà không lưu).
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: nameCtrl,
+                builder: (_, value, _) => FilledButton(
+                  onPressed: value.text.trim().isEmpty
+                      ? null
+                      : () => Navigator.pop(ctx, true),
+                  child: const Text('Lưu thay đổi'),
+                ),
               ),
             ),
           ],
@@ -153,9 +158,7 @@ class _AccountPageState extends State<AccountPage> {
     final name = nameCtrl.text.trim();
     final phone = phoneCtrl.text.trim();
     final addr = addrCtrl.text.trim();
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
-    addrCtrl.dispose();
+    disposeAfterClose([nameCtrl, phoneCtrl, addrCtrl]);
     if (saved != true || name.isEmpty || !mounted) return;
 
     setState(() => _busy = true);
@@ -179,6 +182,7 @@ class _AccountPageState extends State<AccountPage> {
     final curCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final cfmCtrl = TextEditingController();
+    String? error;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -186,84 +190,99 @@ class _AccountPageState extends State<AccountPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(99),
+      // Kiểm tra ngay trong sheet: đóng rồi mới báo lỗi thì khách phải gõ lại cả 3 ô.
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Đổi mật khẩu',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: context.headingColor,
+              const SizedBox(height: 16),
+              Text(
+                'Đổi mật khẩu',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: context.headingColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: curCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu hiện tại',
-                prefixIcon: Icon(Icons.lock_outline),
+              const SizedBox(height: 14),
+              TextField(
+                controller: curCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Mật khẩu hiện tại',
+                  prefixIcon: Icon(Icons.lock_outline),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: newCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu mới (từ 6 ký tự)',
-                prefixIcon: Icon(Icons.key_outlined),
+              const SizedBox(height: 12),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Mật khẩu mới (từ 6 ký tự)',
+                  prefixIcon: Icon(Icons.key_outlined),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: cfmCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Xác nhận mật khẩu mới',
-                prefixIcon: Icon(Icons.key_outlined),
+              const SizedBox(height: 12),
+              TextField(
+                controller: cfmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Xác nhận mật khẩu mới',
+                  prefixIcon: Icon(Icons.key_outlined),
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Cập nhật mật khẩu'),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final problem = curCtrl.text.isEmpty
+                        ? 'Nhập mật khẩu hiện tại.'
+                        : newCtrl.text.length < 6
+                        ? 'Mật khẩu mới cần ít nhất 6 ký tự.'
+                        : newCtrl.text != cfmCtrl.text
+                        ? 'Mật khẩu mới nhập lại không khớp.'
+                        : null;
+                    if (problem != null) return setSheet(() => error = problem);
+                    Navigator.pop(ctx, true);
+                  },
+                  child: const Text('Cập nhật mật khẩu'),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
     final cur = curCtrl.text;
     final nw = newCtrl.text;
-    final cfm = cfmCtrl.text;
-    curCtrl.dispose();
-    newCtrl.dispose();
-    cfmCtrl.dispose();
+    disposeAfterClose([curCtrl, newCtrl, cfmCtrl]);
     if (ok != true || !mounted) return;
-    if (nw.length < 6) return _toast('Mật khẩu mới cần ít nhất 6 ký tự.');
-    if (nw != cfm) return _toast('Mật khẩu mới nhập lại không khớp.');
 
     setState(() => _busy = true);
     try {
@@ -300,7 +319,6 @@ class _AccountPageState extends State<AccountPage> {
       ),
     );
     if (confirmed != true) return;
-    await ProfileCache.clear();
     await ApiClient.instance.signOut();
   }
 
@@ -467,13 +485,9 @@ class _AccountPageState extends State<AccountPage> {
                         _settingsGroup([
                           _tile(
                             icon: Icons.palette_outlined,
-                            title: AppSettings.text(
-                              context,
-                              'Giao diện & Ngôn ngữ',
-                              'Theme & Language',
-                            ),
-                            subtitle: 'Chế độ sáng/tối, Tiếng Việt / English',
-                            onTap: () => ThemeLanguageBottomSheet.show(context),
+                            title: 'Giao diện',
+                            subtitle: 'Chế độ sáng / tối',
+                            onTap: () => ThemeBottomSheet.show(context),
                           ),
                           _tile(
                             icon: Icons.call_outlined,

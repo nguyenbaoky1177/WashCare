@@ -8,10 +8,11 @@ class ProfileCache {
     final api = ApiClient.instance;
     if (!api.isLoggedIn) return null;
     if (!forceNetwork && api.currentUser != null) {
-      api.fetchMe().catchError((Object e) {
-        debugPrint('Profile refresh error: $e');
-        return api.currentUser!;
-      });
+      // Làm mới ngầm; lỗi (kể cả phiên bị thu hồi khiến currentUser = null) chỉ ghi log.
+      api.fetchMe().then<void>(
+        (_) {},
+        onError: (Object e) => debugPrint('Profile refresh error: $e'),
+      );
       return api.currentUser;
     }
     try {
@@ -25,6 +26,4 @@ class ProfileCache {
   static Future<void> updateCache(ProfileModel profile) async {
     await ApiClient.instance.updateLocalUser(profile);
   }
-
-  static Future<void> clear() async {}
 }

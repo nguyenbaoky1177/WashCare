@@ -99,6 +99,31 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
 
   Future<void> _decideQuote(bool approve) async {
     if (_busy) return;
+    // Từ chối không hoàn tác được (đơn chuyển sang trả lại đồ) nên hỏi lại, giống web.
+    if (!approve) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Không đồng ý báo giá?'),
+          content: const Text(
+            'Tiệm sẽ không giặt và mang trả lại đồ cho bạn, không tính tiền giặt. '
+            'Nhân viên sẽ gọi trước khi đến trả.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Quay lại'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Trả lại đồ'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
       final updated = await OrderService.decideQuote(
@@ -261,6 +286,7 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
               TextField(
                 controller: noteCtrl,
                 maxLines: 3,
+                maxLength: 500,
                 decoration: const InputDecoration(
                   labelText: 'Mô tả chi tiết',
                   hintText: 'VD: Thiếu 1 áo sơ mi trắng...',
@@ -273,16 +299,22 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Hủy'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Gửi khiếu nại'),
+            // Chưa mô tả thì chưa gửi được: trước đây hộp thoại đóng mà không gửi gì.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: noteCtrl,
+              builder: (_, value, _) => FilledButton(
+                onPressed: value.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+                child: const Text('Gửi khiếu nại'),
+              ),
             ),
           ],
         ),
       ),
     );
     final note = noteCtrl.text.trim();
-    noteCtrl.dispose();
+    disposeAfterClose([noteCtrl]);
     if (ok != true || note.isEmpty || !mounted) return;
     setState(() => _busy = true);
     try {

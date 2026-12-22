@@ -501,3 +501,14 @@ class StatusBarScrim extends StatelessWidget {
     );
   }
 }
+
+/// Huỷ controller của hộp thoại/bottom sheet sau khi hiệu ứng đóng chạy xong.
+/// `await showDialog(...)` trả về ngay khi pop, nhưng ô nhập vẫn còn trên cây
+/// widget thêm vài khung hình; huỷ ngay lúc đó làm app lỗi (đã gặp trên emulator).
+void disposeAfterClose(List<ChangeNotifier> controllers) {
+  Future<void>.delayed(const Duration(seconds: 1), () {
+    for (final c in controllers) {
+      c.dispose();
+    }
+  });
+}

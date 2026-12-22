@@ -112,7 +112,7 @@ class _AuthPageState extends State<AuthPage> {
       if (mounted) {
         setState(() => _isLoading = false);
       }
-      final resetData = await showDialog<({String code, String newPassword})>(
+      final done = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _ResetPasswordDialog(
@@ -121,14 +121,7 @@ class _AuthPageState extends State<AuthPage> {
           infoMessage: res['message']?.toString(),
         ),
       );
-      if (!mounted || resetData == null) return;
-      setState(() => _isLoading = true);
-      await ApiClient.instance.resetPassword(
-        email: email,
-        code: resetData.code,
-        newPassword: resetData.newPassword,
-      );
-      if (!mounted) return;
+      if (!mounted || done != true) return;
       _showMessage(
         'Đã đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.',
       );
@@ -485,6 +478,8 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
   late final TextEditingController _codeController;
   final _passController = TextEditingController();
   bool _hidePass = true;
+  bool _sending = false;
+  String? _error;
 
   @override
   void initState() {
@@ -499,12 +494,29 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
     super.dispose();
   }
 
-  void _confirm() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pop((
-      code: _codeController.text.trim(),
-      newPassword: _passController.text,
-    ));
+  // Gửi ngay trong hộp thoại: mã sai thì báo tại chỗ để nhập lại, không phải xin mã mới.
+  Future<void> _confirm() async {
+    if (_sending || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ApiClient.instance.resetPassword(
+        email: widget.email,
+        code: _codeController.text.trim(),
+        newPassword: _passController.text,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Không kết nối được máy chủ. Thử lại sau.');
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -560,6 +572,13 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
               },
               onFieldSubmitted: (_) => _confirm(),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
           ],
         ),
       ),
@@ -568,7 +587,10 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Hủy'),
         ),
-        FilledButton(onPressed: _confirm, child: const Text('Xác nhận')),
+        FilledButton(
+          onPressed: _sending ? null : _confirm,
+          child: const Text('Xác nhận'),
+        ),
       ],
     );
   }

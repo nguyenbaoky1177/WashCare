@@ -4,8 +4,8 @@ import '../core/api_client.dart';
 
 import '../core/address_service.dart';
 import '../core/app_colors.dart';
-import '../core/app_settings.dart';
 import '../models/address_model.dart';
+import '../widgets/washcare_ui.dart';
 
 class SavedAddressesPage extends StatefulWidget {
   final bool isSelectMode;
@@ -31,13 +31,6 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
     });
   }
 
-  String _labelForDisplay(String label) => switch (label) {
-    'Nhà riêng' => AppSettings.text(context, label, 'Home'),
-    'Văn phòng' => AppSettings.text(context, label, 'Office'),
-    'Khác' => AppSettings.text(context, label, 'Other'),
-    _ => label,
-  };
-
   IconData _getLabelIcon(String label) {
     switch (label) {
       case 'Nhà riêng':
@@ -51,14 +44,21 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
 
   Future<void> _openAddressForm([AddressModel? existing]) async {
     final formKey = GlobalKey<FormState>();
-    final nameController = TextEditingController(text: existing?.recipientName);
-    final phoneController = TextEditingController(text: existing?.phoneNumber);
+    // Máy chủ bắt buộc tên và SĐT người nhận: địa chỉ mới điền sẵn từ hồ sơ.
+    final me = ApiClient.instance.currentUser;
+    final nameController = TextEditingController(
+      text: existing?.recipientName ?? me?.fullName,
+    );
+    final phoneController = TextEditingController(
+      text: existing?.phoneNumber ?? me?.phone,
+    );
     final addressController = TextEditingController(
       text: existing?.fullAddress,
     );
     String selectedLabel = existing?.label ?? 'Nhà riêng';
     bool isDefault = existing?.isDefault ?? false;
     bool saving = false;
+    String? saveError;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -97,16 +97,8 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                         const SizedBox(height: 16),
                         Text(
                           existing == null
-                              ? AppSettings.text(
-                                  context,
-                                  'Thêm địa chỉ mới',
-                                  'Add address',
-                                )
-                              : AppSettings.text(
-                                  context,
-                                  'Chỉnh sửa địa chỉ',
-                                  'Edit address',
-                                ),
+                              ? 'Thêm địa chỉ mới'
+                              : 'Chỉnh sửa địa chỉ',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -124,7 +116,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             return Padding(
                               padding: EdgeInsets.zero,
                               child: ChoiceChip(
-                                label: Text(_labelForDisplay(lbl)),
+                                label: Text((lbl)),
                                 selected: isSelected,
                                 selectedColor: primaryBlue.withValues(
                                   alpha: 0.15,
@@ -151,26 +143,15 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                           controller: addressController,
                           maxLines: 2,
                           decoration: InputDecoration(
-                            labelText: AppSettings.text(
-                              context,
-                              'Địa chỉ chi tiết *',
-                              'Street address *',
-                            ),
-                            hintText: AppSettings.text(
-                              context,
-                              'Số nhà, ngõ, tên đường, phường/xã, quận/huyện',
-                              'House number, street, ward and district',
-                            ),
+                            labelText: 'Địa chỉ chi tiết *',
+                            hintText:
+                                'Số nhà, ngõ, tên đường, phường/xã, quận/huyện',
                             prefixIcon: Icon(Icons.pin_drop_outlined),
                             border: OutlineInputBorder(),
                           ),
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
-                              return AppSettings.text(
-                                context,
-                                'Vui lòng nhập địa chỉ nhận/giao đồ',
-                                'Enter a pickup and delivery address',
-                              );
+                              return 'Vui lòng nhập địa chỉ nhận/giao đồ';
                             }
                             return null;
                           },
@@ -179,38 +160,33 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                         TextFormField(
                           controller: nameController,
                           decoration: InputDecoration(
-                            labelText: AppSettings.text(
-                              context,
-                              'Tên người nhận (tùy chọn)',
-                              'Recipient name (optional)',
-                            ),
+                            labelText: 'Tên người nhận *',
                             prefixIcon: Icon(Icons.person_outline),
                             border: OutlineInputBorder(),
                           ),
+                          validator: (v) => (v ?? '').trim().isEmpty
+                              ? 'Nhập tên người nhận'
+                              : null,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: phoneController,
                           keyboardType: TextInputType.phone,
                           decoration: InputDecoration(
-                            labelText: AppSettings.text(
-                              context,
-                              'Số điện thoại (tùy chọn)',
-                              'Phone number (optional)',
-                            ),
+                            labelText: 'Số điện thoại *',
                             prefixIcon: Icon(Icons.phone_outlined),
                             border: OutlineInputBorder(),
                           ),
+                          validator: (v) =>
+                              !RegExp(r'^0\d{9}$').hasMatch(v?.trim() ?? '')
+                              ? 'Nhập 10 chữ số, bắt đầu bằng 0'
+                              : null,
                         ),
                         const SizedBox(height: 10),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(
-                            AppSettings.text(
-                              context,
-                              'Đặt làm địa chỉ mặc định',
-                              'Set as default address',
-                            ),
+                            'Đặt làm địa chỉ mặc định',
                             style: TextStyle(fontSize: 14),
                           ),
                           value: isDefault,
@@ -219,6 +195,16 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             setModalState(() => isDefault = val);
                           },
                         ),
+                        if (saveError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              saveError!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 16),
                         SizedBox(
                           width: double.infinity,
@@ -261,36 +247,20 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                           'Save address failed: $error',
                                         );
                                         if (!context.mounted) return;
-                                        setModalState(() => saving = false);
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  error is ApiException
-                                                      ? error.message
-                                                      : AppSettings.text(
-                                                          context,
-                                                          'Không lưu được địa chỉ. Vui lòng thử lại.',
-                                                          'Could not save the address. Please try again.',
-                                                        ),
-                                                ),
-                                              ),
-                                            );
+                                        // Báo ngay trong sheet: SnackBar của trang bị sheet che mất.
+                                        setModalState(() {
+                                          saving = false;
+                                          saveError = error is ApiException
+                                              ? error.message
+                                              : 'Không lưu được địa chỉ. Vui lòng thử lại.';
+                                        });
                                       }
                                     }
                                   },
                             child: Text(
                               existing == null
-                                  ? AppSettings.text(
-                                      context,
-                                      'Lưu địa chỉ',
-                                      'Save address',
-                                    )
-                                  : AppSettings.text(
-                                      context,
-                                      'Cập nhật thay đổi',
-                                      'Save changes',
-                                    ),
+                                  ? 'Lưu địa chỉ'
+                                  : 'Cập nhật thay đổi',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -309,9 +279,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
       },
     );
 
-    nameController.dispose();
-    phoneController.dispose();
-    addressController.dispose();
+    disposeAfterClose([nameController, phoneController, addressController]);
 
     if (saved == true && mounted) {
       _loadAddresses();
@@ -322,19 +290,17 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          AppSettings.text(context, 'Xác nhận xóa', 'Delete address?'),
-        ),
+        title: Text('Xác nhận xóa'),
         content: Text('Bạn có chắc muốn xóa địa chỉ "${address.fullAddress}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(AppSettings.text(context, 'Hủy', 'Cancel')),
+            child: Text('Hủy'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(AppSettings.text(context, 'Xóa', 'Delete')),
+            child: Text('Xóa'),
           ),
         ],
       ),
@@ -352,13 +318,8 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
       }
       _loadAddresses();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppSettings.text(context, 'Đã xóa địa chỉ', 'Address deleted'),
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Đã xóa địa chỉ')));
       }
     }
   }
@@ -369,13 +330,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
       backgroundColor: context.pageSurface,
       appBar: AppBar(
         title: Text(
-          widget.isSelectMode
-              ? AppSettings.text(
-                  context,
-                  'Chọn địa chỉ nhận đồ',
-                  'Select a pickup address',
-                )
-              : AppSettings.text(context, 'Sổ địa chỉ', 'Address book'),
+          widget.isSelectMode ? 'Chọn địa chỉ nhận đồ' : 'Sổ địa chỉ',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: darkBlue,
@@ -385,9 +340,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
         backgroundColor: primaryBlue,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: Text(
-          AppSettings.text(context, 'Thêm địa chỉ mới', 'Add address'),
-        ),
+        label: Text('Thêm địa chỉ mới'),
         onPressed: () => _openAddressForm(),
       ),
       body: FutureBuilder<List<AddressModel>>(
@@ -418,11 +371,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    AppSettings.text(
-                      context,
-                      'Chưa có địa chỉ nào được lưu',
-                      'No saved addresses',
-                    ),
+                    'Chưa có địa chỉ nào được lưu',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -431,11 +380,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    AppSettings.text(
-                      context,
-                      'Lưu địa chỉ giúp bạn đặt dịch vụ nhanh chóng hơn',
-                      'Save an address for faster booking',
-                    ),
+                    'Lưu địa chỉ giúp bạn đặt dịch vụ nhanh chóng hơn',
                     style: TextStyle(fontSize: 13, color: context.mutedColor),
                   ),
                   const SizedBox(height: 20),
@@ -443,13 +388,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                     style: FilledButton.styleFrom(backgroundColor: primaryBlue),
                     onPressed: () => _openAddressForm(),
                     icon: const Icon(Icons.add),
-                    label: Text(
-                      AppSettings.text(
-                        context,
-                        'Thêm địa chỉ ngay',
-                        'Add an address',
-                      ),
-                    ),
+                    label: Text('Thêm địa chỉ ngay'),
                   ),
                 ],
               ),
@@ -500,7 +439,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              _labelForDisplay(item.label),
+                              item.label,
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -520,11 +459,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                   border: Border.all(color: Colors.green),
                                 ),
                                 child: Text(
-                                  AppSettings.text(
-                                    context,
-                                    'Mặc định',
-                                    'Default',
-                                  ),
+                                  'Mặc định',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -570,13 +505,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                           size: 18,
                                         ),
                                         SizedBox(width: 8),
-                                        Text(
-                                          AppSettings.text(
-                                            context,
-                                            'Đặt làm mặc định',
-                                            'Set as default',
-                                          ),
-                                        ),
+                                        Text('Đặt làm mặc định'),
                                       ],
                                     ),
                                   ),
@@ -586,13 +515,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                     children: [
                                       Icon(Icons.edit_outlined, size: 18),
                                       SizedBox(width: 8),
-                                      Text(
-                                        AppSettings.text(
-                                          context,
-                                          'Chỉnh sửa',
-                                          'Edit',
-                                        ),
-                                      ),
+                                      Text('Chỉnh sửa'),
                                     ],
                                   ),
                                 ),
@@ -607,11 +530,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                       ),
                                       SizedBox(width: 8),
                                       Text(
-                                        AppSettings.text(
-                                          context,
-                                          'Xóa',
-                                          'Delete',
-                                        ),
+                                        'Xóa',
                                         style: TextStyle(color: Colors.red),
                                       ),
                                     ],
@@ -645,11 +564,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                               Text(
                                 item.recipientName.isNotEmpty
                                     ? item.recipientName
-                                    : AppSettings.text(
-                                        context,
-                                        'Không có tên',
-                                        'No recipient name',
-                                      ),
+                                    : 'Không có tên',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: context.mutedColor,
@@ -678,13 +593,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             child: TextButton.icon(
                               onPressed: () => Navigator.pop(context, item),
                               icon: const Icon(Icons.check, size: 18),
-                              label: Text(
-                                AppSettings.text(
-                                  context,
-                                  'Giao đến địa chỉ này',
-                                  'Use this address',
-                                ),
-                              ),
+                              label: Text('Giao đến địa chỉ này'),
                               style: TextButton.styleFrom(
                                 foregroundColor: context.accentColor,
                               ),
