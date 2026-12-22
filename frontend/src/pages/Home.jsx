@@ -165,7 +165,7 @@ function Faq({ shop }) {
 
 /** Hiện trực quan tiến trình đơn đang xử lý và cảnh báo chờ xác nhận giá ngay khi khách đăng nhập. */
 function ActiveOrdersBanner() {
-  const { data: orders } = useFetch('/orders/active', 15000)
+  const { data: orders } = useFetch('/orders/active', 60000)
   if (!orders?.length) return null
   const quoted = orders.filter((o) => o.status === 'Quoted')
   return (

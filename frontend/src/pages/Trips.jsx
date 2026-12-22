@@ -187,7 +187,7 @@ function Trip({ order, time, busy, ask, me, onAssign, selectable, checked, onTog
 
 export default function Trips() {
   const { user: me, notify } = useApp()
-  const { data, error, reload } = useFetch('/orders/trips', 20000)
+  const { data, error, reload } = useFetch('/orders/trips', 60000)
   const [tab, setTab] = useState('pickup')
   const [q, setQ] = useState('')
   const [area, setArea] = useState('')

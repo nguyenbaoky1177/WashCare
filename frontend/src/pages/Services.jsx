@@ -71,20 +71,24 @@ function ShopForm() {
         freeShipFrom: Number(data.freeShipFrom),
         loyaltyEveryOrders: Number(data.loyaltyEveryOrders || 0),
         loyaltyDiscountAmount: Number(data.loyaltyDiscountAmount || 0),
+        openHour: Number(data.openHour),
+        closeHour: Number(data.closeHour),
       },
     }))
     notify('Đã lưu cấu hình.')
   }
   return (
     <div className="card"><div className="card-pad">
-      <CardTitle icon="shop" title="Phí giao nhận, ưu đãi thân thiết, bồi hoàn & tài khoản" />
+      <CardTitle icon="shop" title="Giờ làm việc, phí giao nhận, ưu đãi, bồi hoàn & tài khoản" />
       <Form onSubmit={submit} submit="Lưu cấu hình" buttonClass="btn btn-primary">
         <div className="row g-3 mb-3 align-items-end">
           <Field className="col-md-4" label="Tên tiệm" required maxLength={100} {...bind('shopName')} />
           <Field className="col-md-3" label="Điện thoại" maxLength={15} {...bind('shopPhone')} />
           <Field className="col-md-5" label="Địa chỉ" maxLength={250} {...bind('shopAddress')} />
-          <Field className="col-md-6" label="Phí giao nhận (đ)" type="number" required min={0} max={1000000} {...bind('shippingFee')} />
-          <Field className="col-md-6" label="Miễn phí giao nhận từ (đ, 0 = không miễn phí)" type="number" required min={0} {...bind('freeShipFrom')} />
+          <Field className="col-6 col-md-3" label="Giờ mở cửa" type="number" required min={0} max={23} {...bind('openHour')} />
+          <Field className="col-6 col-md-3" label="Giờ đóng cửa" type="number" required min={1} max={24} {...bind('closeHour')} />
+          <Field className="col-md-3" label="Phí giao nhận (đ)" type="number" required min={0} max={1000000} {...bind('shippingFee')} />
+          <Field className="col-md-3" label="Miễn phí giao từ (đ, 0 = tắt)" type="number" required min={0} {...bind('freeShipFrom')} />
           <Field className="col-md-6" label="Ưu đãi thân thiết mỗi (N đơn, 0 = tắt)" type="number" required min={0} max={100} {...bind('loyaltyEveryOrders')} />
           <Field className="col-md-6" label="Mức giảm thân thiết (đ)" type="number" required min={0} max={1000000} {...bind('loyaltyDiscountAmount')} />
           <Field className="col-md-3" label="Mã ngân hàng (MB, VCB...)" maxLength={20} {...bind('bankCode')} />

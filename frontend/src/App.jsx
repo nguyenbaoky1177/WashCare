@@ -4,6 +4,7 @@ import { useApp } from './context.jsx'
 import Bell from './Bell.jsx'
 import { ROLE } from './format.js'
 import { Login, Profile, Register } from './pages/Account.jsx'
+import AuditLog from './pages/AuditLog.jsx'
 import Checkout from './pages/Checkout.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Home from './pages/Home.jsx'
@@ -103,6 +104,7 @@ function Shell({ name, children }) {
             {link('/quan-tri/thong-ke', 'bar-chart-line', 'Thống kê')}
             {link('/quan-tri/dich-vu', 'tags', 'Bảng giá')}
             {link('/quan-tri/tai-khoan', 'people', 'Tài khoản')}
+            {link('/quan-tri/nhat-ky', 'journal-text', 'Nhật ký')}
           </nav>
         )}
         <div className="side-user">
@@ -149,7 +151,7 @@ function Footer({ name, shop }) {
           </div>
           <div className="col-sm-4 col-lg-2">
             <h2>Giờ mở cửa</h2>
-            <p className="mb-0"><i className="bi bi-clock me-2" />7:00 – 21:00<br />Tất cả các ngày</p>
+            <p className="mb-0"><i className="bi bi-clock me-2" />{shop?.openHour ?? 7}:00 – {shop?.closeHour ?? 21}:00<br />Tất cả các ngày</p>
           </div>
         </div>
         <div className="border-top border-secondary border-opacity-25 mt-4 pt-3">© {new Date().getFullYear()} {name}</div>
@@ -184,6 +186,7 @@ export default function App() {
         <Route path="/quan-tri/thong-ke" element={admin(<Dashboard />)} />
         <Route path="/quan-tri/dich-vu" element={admin(<Services />)} />
         <Route path="/quan-tri/tai-khoan" element={admin(<Users />)} />
+        <Route path="/quan-tri/nhat-ky" element={admin(<AuditLog />)} />
         <Route path="*" element={<Empty icon="compass" title="404 · Không tìm thấy trang" text="Đường dẫn bạn mở không tồn tại."><Link className="btn btn-primary" to="/">Về trang chủ</Link></Empty>} />
       </Routes>
     </div>

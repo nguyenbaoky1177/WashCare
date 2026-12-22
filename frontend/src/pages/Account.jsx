@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../context.jsx'
+import { AddressBook } from './Addresses.jsx'
 import { ROLE } from '../format.js'
 import { Avatar, CardTitle, Field, Form, useFetch } from '../ui.jsx'
 
@@ -59,7 +60,7 @@ export function Login({ initialForgot = false }) {
   }
   if (forgot) {
     return (
-      <AuthLayout title="Quên mật khẩu" text="Nhập email đã đăng ký để nhận mã OTP 6 chữ số đặt lại mật khẩu.">
+      <AuthLayout title="Quên mật khẩu" text="Nhập email đã đăng ký, tiệm sẽ gửi mã OTP 6 chữ số vào email đó.">
         {reset.step === 1 ? (
           <Form submit="Gửi mã OTP" buttonClass={SUBMIT} onSubmit={sendOtp}>
             <Field label="Email tài khoản" icon="envelope" type="email" required placeholder="ban@email.com" value={reset.email} onChange={(e) => setReset({ ...reset, email: e.target.value })} />
@@ -71,7 +72,8 @@ export function Login({ initialForgot = false }) {
                 <i className="bi bi-key me-1" aria-hidden="true" />Mã OTP thử nghiệm (Development): <strong className="fs-6">{reset.demoCode}</strong>
               </div>
             )}
-            <Field label="Mã OTP (6 chữ số)" icon="shield-lock" required maxLength={10} placeholder="Nhập mã 6 số" value={reset.code} onChange={(e) => setReset({ ...reset, code: e.target.value })} />
+            <p className="small text-secondary">Mã đã gửi tới <strong>{reset.email}</strong> (hiệu lực 15 phút). Không thấy thư? Kiểm tra mục Spam hoặc <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => sendOtp().catch((e) => notify(e.message, 'danger'))}>gửi lại mã</button>.</p>
+            <Field label="Mã OTP (6 chữ số)" icon="shield-lock" inputMode="numeric" autoComplete="one-time-code" required maxLength={10} placeholder="Nhập mã 6 số" value={reset.code} onChange={(e) => setReset({ ...reset, code: e.target.value })} />
             <Field label="Mật khẩu mới (từ 6 ký tự)" icon="key" type="password" required minLength={6} autoComplete="new-password" value={reset.newPassword} onChange={(e) => setReset({ ...reset, newPassword: e.target.value })} />
           </Form>
         )}
@@ -185,6 +187,7 @@ export function Profile() {
           </div></div>
         </div>
       </div>
+      {user.role === 'Customer' && <AddressBook />}
     </>
   )
 }

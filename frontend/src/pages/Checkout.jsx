@@ -5,16 +5,14 @@ import { useApp } from '../context.jsx'
 import { dateTime, localInput, METHOD, money, quantityStep } from '../format.js'
 import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage, useFetch } from '../ui.jsx'
 
-const OPEN = 7
-const CLOSE = 21
 const BAGS = [[3, 'Túi nhỏ', 'khoảng 12 áo thun'], [5, 'Túi vừa', 'đồ một người mỗi tuần'], [8, 'Túi lớn', 'đồ cả gia đình']]
 const METHODS = [['Cash', 'cash-coin', 'Tiền mặt', 'Trả khi nhận lại đồ sạch'], ['Transfer', 'qr-code', 'Chuyển khoản', 'Quét QR sau khi bạn đồng ý báo giá']]
 
-/** Thời điểm sớm nhất >= date nằm trong giờ mở cửa. */
-function inOpenHours(date) {
+/** Thời điểm sớm nhất >= date nằm trong giờ mở cửa của tiệm. */
+function inOpenHours(date, open, close) {
   const d = new Date(date)
-  if (d.getHours() > CLOSE || (d.getHours() === CLOSE && d.getMinutes() > 0)) { d.setDate(d.getDate() + 1); d.setHours(OPEN, 0, 0, 0) }
-  else if (d.getHours() < OPEN) d.setHours(OPEN, 0, 0, 0)
+  if (d.getHours() > close || (d.getHours() === close && d.getMinutes() > 0)) { d.setDate(d.getDate() + 1); d.setHours(open, 0, 0, 0) }
+  else if (d.getHours() < open) d.setHours(open, 0, 0, 0)
   return d
 }
 
@@ -37,7 +35,9 @@ export default function Checkout() {
   const { data: services, error } = useFetch('/services')
   const { data: shop } = useFetch('/settings')
   const { data: loyalty } = useFetch('/auth/loyalty')
+  const { data: book } = useFetch('/addresses')
   const navigate = useNavigate()
+  const [saveAddr, setSaveAddr] = useState(true)
   const [form, setForm] = useState(() => {
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
@@ -46,6 +46,14 @@ export default function Checkout() {
   })
   const bind = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
   const [review, setReview] = useState(false)
+  // Có địa chỉ mặc định trong sổ thì điền sẵn (một lần, không ghi đè khi khách đã sửa).
+  const prefilled = useRef(false)
+  useEffect(() => {
+    const def = book?.find((a) => a.isDefault)
+    if (prefilled.current || !def) return
+    prefilled.current = true
+    setForm((f) => (f.address && f.address !== user.address ? f : { ...f, contactName: def.recipientName, phone: def.phone, address: def.fullAddress }))
+  }, [book, user.address])
   const idemKey = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
 
   useEffect(() => {
@@ -72,7 +80,7 @@ export default function Checkout() {
   const typed = new Date(form.pickupAt)
   // Đang gõ dở có thể ra ngày không hợp lệ (VD năm 20261).
   const pickup = typed.getFullYear() < 9999 ? typed : new Date()
-  const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000)))
+  const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000), shop.openHour, shop.closeHour))
   // Tự đề xuất giờ giao sớm nhất, người dùng có thể chọn muộn hơn.
   const delivery = form.deliveryAt > earliest ? form.deliveryAt : earliest
 
@@ -83,6 +91,8 @@ export default function Checkout() {
       body: { ...form, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
     })
     setCart({})
+    const known = book?.some((a) => a.fullAddress.trim().toLowerCase() === form.address.trim().toLowerCase())
+    if (saveAddr && !known) await api('/addresses', { method: 'POST', body: { recipientName: form.contactName, phone: form.phone, fullAddress: form.address } }).catch(() => {})
     notify(`Đặt đơn ${order.code} thành công!`)
     navigate(`/don-hang/${order.id}`)
   }
@@ -117,10 +127,28 @@ export default function Checkout() {
             <div className="row g-3">
               <Field className="col-md-6" label="Người liên hệ" icon="person" form="order" required maxLength={100} {...bind('contactName')} />
               <Field className="col-md-6" label="Số điện thoại" icon="telephone" form="order" required type="tel" pattern="0\d{9}" title="10 chữ số, bắt đầu bằng 0" {...bind('phone')} />
-              <Field className="col-12" label="Địa chỉ" icon="geo-alt" form="order" required maxLength={250} {...bind('address')} />
+              {book?.length > 0 && (
+                <div className="col-12">
+                  <div className="form-label mb-1">Chọn từ sổ địa chỉ</div>
+                  <div className="addr-chips">
+                    {book.map((a) => (
+                      <button type="button" key={a.id} className="addr-chip" aria-pressed={form.address === a.fullAddress} onClick={() => setForm({ ...form, contactName: a.recipientName, phone: a.phone, address: a.fullAddress })}>
+                        <strong>{a.label || a.recipientName}</strong><small>{a.fullAddress}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <Field className="col-12 mb-0" label="Địa chỉ" icon="geo-alt" form="order" required maxLength={250} {...bind('address')} />
+              {!book?.some((a) => a.fullAddress.trim().toLowerCase() === form.address.trim().toLowerCase()) && form.address.trim().length >= 5 && (
+                <div className="col-12 form-check ms-1 mt-1">
+                  <input id="save-addr" className="form-check-input" type="checkbox" checked={saveAddr} onChange={(e) => setSaveAddr(e.target.checked)} />
+                  <label className="form-check-label small" htmlFor="save-addr">Lưu địa chỉ này vào sổ để lần sau chọn nhanh</label>
+                </div>
+              )}
               <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} />
               <Field className="col-md-6" label="Giờ giao trả" form="order" type="datetime-local" required min={earliest} max="9998-12-31T23:59" {...bind('deliveryAt')} value={delivery} />
-              <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {OPEN}:00 đến {CLOSE}:00. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
+              <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {shop.openHour}:00 đến {shop.closeHour}:00. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
               <Field className="col-12" label="Ghi chú" as="textarea" form="order" rows={2} maxLength={500} placeholder="Vết bẩn cần lưu ý, cách liên hệ..." {...bind('note')} />
             </div>
           </div></div>

@@ -158,19 +158,48 @@ function WalkInModal({ onClose, onCreated }) {
   )
 }
 
+const NEEDS = [
+  ['mine', 'person-check', 'Việc của tôi', 'primary'],
+  ['unassigned', 'person-exclamation', 'Chưa có người nhận', 'warning'],
+  ['overdue', 'alarm', 'Quá hẹn', 'danger'],
+  ['weigh', 'speedometer2', 'Chờ cân / báo giá', 'info'],
+  ['quote', 'hourglass-split', 'Chờ khách duyệt giá', 'warning'],
+  ['transfer', 'bank', 'Chờ xác nhận chuyển khoản', 'warning'],
+  ['complaint', 'chat-left-dots', 'Khiếu nại mở', 'danger'],
+]
+
+/** Bảng "việc cần làm": giúp nhân viên / chủ tiệm thấy ngay đơn bị bỏ quên, tự cập nhật theo realtime. */
+function Attention({ value, onPick }) {
+  const { data } = useFetch('/orders/attention', 60000)
+  return (
+    <div className="attention mb-3" role="group" aria-label="Việc cần làm">
+      {NEEDS.map(([k, icon, label, tone]) => {
+        const n = data?.[k] ?? 0
+        return (
+          <button type="button" key={k} className={`attention-item ${n > 0 && k !== 'mine' ? `has-${tone}` : ''}`} aria-pressed={value === k} onClick={() => onPick(value === k ? '' : k)}>
+            <i className={`bi bi-${icon}`} aria-hidden="true" />
+            <span className="tnum">{data ? n : '…'}</span>
+            <small>{label}</small>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Orders() {
   const { user, notify } = useApp()
   const navigate = useNavigate()
   const staff = user.role !== 'Customer'
-  const [filter, setFilter] = useState({ status: '', payment: '', q: '', page: 1 })
+  const [filter, setFilter] = useState({ status: '', payment: '', q: '', need: '', page: 1 })
   const [walkIn, setWalkIn] = useState(false)
   const closeWalkIn = useCallback(() => setWalkIn(false), [])
   const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
-  const { data, error, reload } = useFetch(`/orders?${query}`, 20000)
+  const { data, error, reload } = useFetch(`/orders?${query}`, 60000)
   const change = (patch) => setFilter({ ...filter, page: 1, ...patch })
   const all = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
-  const filtered = filter.status || filter.payment || filter.q
+  const filtered = filter.status || filter.payment || filter.q || filter.need
 
   return (
     <>
@@ -180,6 +209,8 @@ export default function Orders() {
           ? <button type="button" className="btn btn-primary" onClick={() => setWalkIn(true)}><i className="bi bi-shop" aria-hidden="true" />Tạo đơn tại quầy</button>
           : <Link className="btn btn-primary" to="/"><i className="bi bi-plus-lg" aria-hidden="true" />Đặt đơn mới</Link>}
       </PageHead>
+
+      {staff && <Attention value={filter.need} onPick={(need) => change({ need, status: '' })} />}
 
       <div className="row g-2 mb-2 toolbar-filters">
         <div className={staff ? 'col-md-7 col-xl-5' : 'col-md-6 col-xl-5'}>

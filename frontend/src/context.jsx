@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api, getToken } from './api.js'
+import { connect, disconnect } from './realtime.js'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -39,6 +40,14 @@ export function AppProvider({ children }) {
     setUser(null)
   }, [setUser])
 
+  // Kết nối realtime theo phiên đăng nhập; đổi tài khoản thì kết nối lại bằng token mới.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    connect()
+    return disconnect
+  }, [userId])
+
   useEffect(() => {
     const expired = () => {
       signOut()
@@ -64,7 +73,7 @@ export function AppProvider({ children }) {
       {toast && (
         <div className="toast-box" role="status">
           <div className={`toast-card ${toast.type}`} key={toast.id}>
-            <span className="icon-tile"><i className={`bi bi-${toast.type === 'danger' ? 'exclamation-lg' : 'check-lg'}`} aria-hidden="true" /></span>
+            <span className="icon-tile"><i className={`bi bi-${{ danger: 'exclamation-lg', warning: 'bell-fill' }[toast.type] ?? 'check-lg'}`} aria-hidden="true" /></span>
             <span className="flex-grow-1">{toast.text}</span>
             <button type="button" className="btn-close" aria-label="Đóng" onClick={() => setToast(null)} />
           </div>

@@ -427,6 +427,45 @@ function DeliveryTime({ order, busy, act }) {
   )
 }
 
+/** Đổi giờ lấy đồ khi tiệm chưa lấy; giờ giao tự dời theo (máy chủ kiểm tra giờ mở cửa và thời gian xử lý). */
+function PickupTime({ order, busy, act }) {
+  const [value, setValue] = useState(null)
+  if (value === null) {
+    return <>{dateTime(order.pickupAt)}{order.status === 'Pending' && <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={() => setValue(localInput(new Date(order.pickupAt)))}>Đổi giờ lấy</button>}</>
+  }
+  const save = async (e) => {
+    e.preventDefault()
+    if (await act(`/orders/${order.id}/pickup`, 'PUT', { pickupAt: value }, 'Đã đổi giờ lấy đồ, giờ giao dời theo tương ứng.')) setValue(null)
+  }
+  return (
+    <form className="mt-1" onSubmit={save}>
+      <div className="d-flex gap-2">
+        <input type="datetime-local" className="form-control form-control-sm" aria-label="Giờ lấy đồ mới" required min={localInput(new Date(Date.now() + 3600000))} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button className="btn btn-primary btn-sm" disabled={busy}>Lưu</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setValue(null)}>Hủy</button>
+      </div>
+      <small className="text-secondary">Giờ giao sẽ dời theo cùng khoảng thời gian.</small>
+    </form>
+  )
+}
+
+/** Admin chọn nhân viên phụ trách chuyến; nhân viên được báo ngay. */
+function AssignStaff({ order, busy, act }) {
+  const { data: staff } = useFetch('/admin/users?role=Staff')
+  const [value, setValue] = useState('')
+  if (['Completed', 'Cancelled', 'Returned'].includes(order.status) || !staff) return null
+  const active = staff.filter((u) => u.isActive)
+  return (
+    <form className="d-grid gap-2 mb-3" onSubmit={(e) => { e.preventDefault(); act(`/orders/${order.id}/assign?staffId=${value}`, 'POST', undefined, 'Đã phân công, nhân viên đã được báo.') }}>
+      <select className="form-select form-select-sm" aria-label="Phân công nhân viên" required value={value} onChange={(e) => setValue(e.target.value)}>
+        <option value="">{order.assignedStaffName ? 'Đổi người phụ trách...' : 'Chọn nhân viên phụ trách...'}</option>
+        {active.filter((u) => u.id !== order.assignedStaffId).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+      </select>
+      <button className="btn btn-soft btn-sm text-nowrap" disabled={busy || !value}>Phân công</button>
+    </form>
+  )
+}
+
 function ReturnTime({ order, busy, act }) {
   const [value, setValue] = useState(null)
   const canChange = order.status === 'Returning'
@@ -638,7 +677,7 @@ export default function OrderDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { user, setCart, notify } = useApp()
-  const { data: order, error, setData, reload } = useFetch(`/orders/${id}`, 15000)
+  const { data: order, error, setData, reload } = useFetch(`/orders/${id}`, 60000)
   const [busy, setBusy] = useState(false)
   const [requote, setRequote] = useState(false)
   const [showAllHistory, setShowAllHistory] = useState(false)
@@ -712,7 +751,7 @@ export default function OrderDetail() {
       <QuoteNotice order={order} staff={staff} />
 
       <div className="row g-4 align-items-start">
-        <div className="col-lg-8">
+        <div className="col-lg-7 col-xxl-8">
           <div className="card mb-4"><div className="card-pad"><CardTitle icon="basket2" title="Dịch vụ trong đơn" /><Items order={order} staff={staff} act={act} /></div></div>
           {(order.status === 'Completed' || order.status === 'Cancelled' || order.status === 'Returned' || order.complaintStatus) && (
             <div className="row g-3 mb-4">
@@ -744,7 +783,7 @@ export default function OrderDetail() {
         </div>
 
         {/* Trên điện thoại, người cần thao tác thấy nút trước bảng dịch vụ; trên desktop dính theo tầm mắt. */}
-        <div className={`col-lg-4 sticky-side ${staff || order.status === 'Quoted' ? 'order-first order-lg-last' : ''}`}>
+        <div className={`col-lg-5 col-xxl-4 sticky-side ${staff || order.status === 'Quoted' ? 'order-first order-lg-last' : ''}`}>
           {order.status === 'Quoted' && <Decision order={order} staff={staff} busy={busy} act={act} />}
           {staff && order.status === 'Quoted' && !requote && <button type="button" className="btn btn-soft w-100 mb-4" onClick={() => setRequote(true)}><i className="bi bi-pencil" aria-hidden="true" />Cân/đếm lại, sửa báo giá</button>}
           {staff && (order.status === 'Received' || requote) && order.canEditItems && <Quote key={`quote-${order.status}`} order={order} busy={busy} act={act} setData={setData} />}
@@ -756,7 +795,8 @@ export default function OrderDetail() {
             <Info icon="person" label="Người liên hệ">{order.contactName} · <a href={`tel:${order.phone}`}>{order.phone}</a></Info>
             <Info icon="geo-alt" label="Địa chỉ">{order.address}</Info>
             {order.assignedStaffName && <Info icon="person-badge" label="Nhân viên phụ trách">{order.assignedStaffName}</Info>}
-            <Info icon="box-arrow-up" label="Thu gom">{dateTime(order.pickupAt)}</Info>
+            {user.role === 'Admin' && <AssignStaff order={order} busy={busy} act={act} />}
+            <Info icon="box-arrow-up" label="Thu gom"><PickupTime order={order} busy={busy} act={act} /></Info>
             <Info icon="truck" label="Giao trả"><DeliveryTime order={order} busy={busy} act={act} /></Info>
             {(order.status === 'Returning' || order.returnAt) && <Info icon="arrow-return-left" label="Hẹn trả đồ (không giặt)"><ReturnTime order={order} busy={busy} act={act} /></Info>}
             {order.deliveryPhotoUrl && (
