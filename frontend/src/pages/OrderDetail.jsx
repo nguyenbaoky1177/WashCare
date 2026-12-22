@@ -108,7 +108,7 @@ function Quote({ order, busy, act, setData }) {
       }
       const body = order.items.map((i) => ({ serviceId: i.serviceId, quantity: Number(values[i.serviceId]) }))
       const qs = new URLSearchParams({ inspection, ...(itemCount ? { itemCount: String(itemCount) } : {}) }).toString()
-      await act(`/orders/${order.id}/items?${qs}`, 'PUT', body, requote || heavy ? 'Đã gửi báo giá, khách nhận thông báo trên web.' : 'Đã lưu kết quả kiểm tra.')
+      await act(`/orders/${order.id}/items?${qs}`, 'PUT', body, requote || heavy ? 'Đã gửi báo giá, khách đã được thông báo.' : 'Đã lưu kết quả kiểm tra.')
     } catch (err) {
       notify(err.message, 'danger')
     } finally {
@@ -167,7 +167,7 @@ function Decision({ order, staff, busy, act }) {
       <div className="small text-secondary">Giá sau khi cân/đếm tại tiệm</div>
       <div className="pay-amount tnum mb-2">{money(order.total)}</div>
       <p className="small mb-3">{staff
-        ? <>Khách nhận thông báo trên web. Nếu khách chưa phản hồi, hãy gọi <a href={`tel:${order.phone}`}>{order.phone}</a> rồi ghi nhận câu trả lời.</>
+        ? <>Khách đã được thông báo trên web và ứng dụng; hệ thống tự nhắc nếu khách chưa trả lời. Nếu vẫn chưa phản hồi, hãy gọi <a href={`tel:${order.phone}`}>{order.phone}</a> rồi ghi nhận câu trả lời.</>
         : <>Xem khối lượng, tình trạng đồ bên dưới. Đồng ý thì tiệm bắt đầu giặt; không đồng ý thì tiệm mang trả lại đồ, không tính tiền giặt.{shop?.shopPhone && <> Cần hỏi thêm: <a href={`tel:${shop.shopPhone}`}>{shop.shopPhone}</a>.</>}</>}</p>
       {rejecting ? (
         <>
