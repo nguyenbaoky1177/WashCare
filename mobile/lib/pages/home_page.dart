@@ -41,8 +41,11 @@ class _HomePageState extends State<HomePage> {
   bool _servicesLoading = true;
   bool _servicesFailed = false;
   List<OrderModel> _orders = [];
+
+  /// Đơn hoàn thành gần nhất, chỉ tải khi không còn đơn đang chạy (để gợi ý "Đặt lại").
+  OrderModel? _lastDone;
+  bool _historyLoaded = false;
   ShopSettingsModel _shop = const ShopSettingsModel();
-  LoyaltyModel? _loyalty;
 
   @override
   void initState() {
@@ -92,7 +95,17 @@ class _HomePageState extends State<HomePage> {
     if (!ApiClient.instance.isLoggedIn) return;
     try {
       final list = await OrderService.getActiveOrders();
-      if (mounted) setState(() => _orders = list);
+      final done = list.isEmpty
+          ? await OrderService.getOrders(status: 'Completed')
+          : const <OrderModel>[];
+      if (!mounted) return;
+      setState(() {
+        _orders = list;
+        if (list.isEmpty) {
+          _lastDone = done.firstOrNull;
+          _historyLoaded = true;
+        }
+      });
     } catch (_) {
       // Lỗi mạng: giữ danh sách đang hiện, khách kéo xuống để thử lại.
     }
@@ -102,14 +115,12 @@ class _HomePageState extends State<HomePage> {
     final results = await Future.wait<Object?>([
       ProfileCache.getProfile(forceNetwork: force),
       SettingsService.getSettings(force: force),
-      SettingsService.getLoyalty(),
       NotificationService.refreshUnread(),
     ]);
     if (!mounted) return;
     setState(() {
       _profile = results[0] as ProfileModel?;
       _shop = results[1] as ShopSettingsModel;
-      _loyalty = results[2] as LoyaltyModel?;
     });
   }
 
@@ -123,6 +134,22 @@ class _HomePageState extends State<HomePage> {
 
   void _orderService(ServiceModel s) =>
       _openOrderPage({s.id: s.unit == 'kg' ? 3 : 1});
+
+  Future<void> _reorder(OrderModel o) async {
+    final detail = await OrderService.getOrderDetail(o.id)
+        .catchError((_) => null);
+    if (!mounted) return;
+    if (detail == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chưa tải được đơn cũ, hãy thử lại.')),
+      );
+      return;
+    }
+    _openOrderPage({
+      for (final i in detail.items)
+        if (i.serviceId != null) i.serviceId!: i.quantity,
+    });
+  }
 
   Future<void> _openOrder(OrderModel o) async {
     await Navigator.push(
@@ -174,7 +201,9 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: HomeOrdersSection(
                     orders: _orders,
-                    isNewCustomer: _loyalty?.completedOrders == 0,
+                    lastDone: _lastDone,
+                    isNewCustomer: _historyLoaded && _lastDone == null,
+                    onReorder: _reorder,
                     onOpen: _openOrder,
                     onSeeAll: widget.onOpenOrders ?? () {},
                   ),

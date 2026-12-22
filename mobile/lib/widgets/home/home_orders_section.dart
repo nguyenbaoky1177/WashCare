@@ -12,7 +12,9 @@ class HomeOrdersSection extends StatelessWidget {
   const HomeOrdersSection({
     super.key,
     required this.orders,
+    required this.lastDone,
     required this.isNewCustomer,
+    required this.onReorder,
     required this.onOpen,
     required this.onSeeAll,
   });
@@ -20,13 +22,18 @@ class HomeOrdersSection extends StatelessWidget {
   static const maxRows = 3;
 
   final List<OrderModel> orders;
+  final OrderModel? lastDone;
   final bool isNewCustomer;
+  final Future<void> Function(OrderModel) onReorder;
   final ValueChanged<OrderModel> onOpen;
   final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context) {
     if (orders.isEmpty) {
+      if (lastDone case final last?) {
+        return _ReorderCard(order: last, onReorder: () => onReorder(last));
+      }
       return isNewCustomer ? const _HowItWorks() : const SizedBox.shrink();
     }
     final waiting = orders.where((o) => o.isQuoted).toList();
@@ -217,6 +224,71 @@ class _OrderRow extends StatelessWidget {
             Icon(Icons.chevron_right_rounded, color: context.mutedColor),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ReorderCard extends StatefulWidget {
+  const _ReorderCard({required this.order, required this.onReorder});
+
+  final OrderModel order;
+  final Future<void> Function() onReorder;
+
+  @override
+  State<_ReorderCard> createState() => _ReorderCardState();
+}
+
+class _ReorderCardState extends State<_ReorderCard> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.order;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: BoxDecoration(
+        color: context.cardSurface,
+        borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+        border: Border.all(color: context.cardOutline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Đơn gần nhất · ${o.displayCode}',
+                  style: TextStyle(fontSize: 12.5, color: context.mutedColor),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  o.servicesSummary ?? 'Dịch vụ giặt ủi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.headingColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton.tonalIcon(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    await widget.onReorder();
+                    if (mounted) setState(() => _busy = false);
+                  },
+            icon: const Icon(Icons.replay_rounded, size: 18),
+            label: const Text('Đặt lại'),
+          ),
+        ],
       ),
     );
   }

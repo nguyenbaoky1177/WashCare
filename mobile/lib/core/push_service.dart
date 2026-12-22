@@ -34,6 +34,10 @@ class PushService {
       _projectId.isNotEmpty;
   static bool _ready = false;
 
+  /// Lần xóa token khi đăng xuất chạy nền (mất vài giây vì gọi máy chủ Firebase);
+  /// lần đăng nhập sau chờ nó xong để không đăng ký nhầm token sắp bị hủy.
+  static Future<void> _tokenDeletion = Future.value();
+
   /// Người dùng đã từ chối quyền thông báo (hiện gợi ý bật lại trong phần Tài khoản).
   static final ValueNotifier<bool> denied = ValueNotifier(false);
 
@@ -117,6 +121,7 @@ class PushService {
   static Future<void> onLogin() async {
     if (!_ready) return;
     try {
+      await _tokenDeletion;
       final s = await FirebaseMessaging.instance.requestPermission();
       denied.value = !_allowed(s.authorizationStatus);
       final token = await FirebaseMessaging.instance.getToken();
@@ -146,9 +151,9 @@ class PushService {
             .timeout(const Duration(seconds: 5));
       }
     } catch (_) {}
-    try {
-      await FirebaseMessaging.instance.deleteToken();
-    } catch (_) {}
+    _tokenDeletion = FirebaseMessaging.instance.deleteToken().catchError(
+      (_) {},
+    );
     // Thông báo của tài khoản cũ không được ở lại trên máy cho người đăng nhập sau.
     try {
       await _system.invokeMethod('clearAllNotifications');

@@ -35,6 +35,18 @@ class _OrderPageState extends State<OrderPage> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
+  List<AddressModel> _savedAddresses = [];
+  bool _saveAddress = true;
+
+  /// Địa chỉ đang nhập chưa có trong sổ: hỏi lưu lại (giống Web) để lần sau khỏi gõ lại.
+  bool get _addressIsNew {
+    final typed = _addressCtrl.text.trim().toLowerCase();
+    return typed.isNotEmpty &&
+        !_savedAddresses.any(
+          (a) => a.fullAddress.trim().toLowerCase() == typed,
+        );
+  }
+
   final _noteCtrl = TextEditingController();
 
   List<ServiceModel> _services = [];
@@ -93,11 +105,14 @@ class _OrderPageState extends State<OrderPage> {
         ServiceCache.getServices(forceNetwork: true),
         SettingsService.getSettings(force: true),
         SettingsService.getLoyalty(),
-        AddressService.getDefaultAddress(),
+        AddressService.getAddresses(),
       ]);
       if (!mounted) return;
       final profile = results[0] as ProfileModel?;
-      final defaultAddr = results[4] as AddressModel?;
+      _savedAddresses = results[4] as List<AddressModel>;
+      final defaultAddr =
+          _savedAddresses.where((a) => a.isDefault).firstOrNull ??
+          _savedAddresses.firstOrNull;
       if (profile != null) {
         _nameCtrl.text = profile.fullName;
         _phoneCtrl.text = profile.phone ?? '';
@@ -164,7 +179,12 @@ class _OrderPageState extends State<OrderPage> {
       context,
       washCareRoute(const SavedAddressesPage(isSelectMode: true)),
     );
-    if (selected != null && mounted) {
+    final saved = await AddressService.getAddresses().catchError(
+      (_) => _savedAddresses,
+    );
+    if (!mounted) return;
+    setState(() => _savedAddresses = saved);
+    if (selected != null) {
       setState(() {
         _addressCtrl.text = selected.fullAddress;
         if (selected.recipientName.isNotEmpty) {
@@ -336,6 +356,19 @@ class _OrderPageState extends State<OrderPage> {
         idempotencyKey: _idemKey,
       );
       await OrderService.clearOrderKey();
+      if (_saveAddress && _addressIsNew) {
+        // Đơn đã tạo xong; lưu sổ địa chỉ lỗi thì bỏ qua, không làm hỏng việc đặt đơn.
+        await AddressService.saveAddress(
+          AddressModel(
+            id: '',
+            label: 'Nhà',
+            recipientName: _nameCtrl.text.trim(),
+            phoneNumber: _phoneCtrl.text.trim(),
+            fullAddress: _addressCtrl.text.trim(),
+            isDefault: _savedAddresses.isEmpty,
+          ),
+        ).catchError((_) => _savedAddresses);
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       final code = 'GU${orderId.toString().padLeft(5, '0')}';
@@ -364,58 +397,36 @@ class _OrderPageState extends State<OrderPage> {
     }
   }
 
+  /// Một bước của form; thanh bước phía trên đã đánh số nên ở đây chỉ còn tiêu đề và thao tác phụ.
   Widget _stepCard({
-    required String step,
     required String title,
     Widget? trailing,
     required Widget child,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.cardSurface,
-        borderRadius: BorderRadius.circular(WashCareTokens.rLg),
-        border: Border.all(color: context.cardOutline),
-        boxShadow: WashCareTokens.cardShadow(context.isDarkTheme),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: brandGradient,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  step,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: context.headingColor,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: context.headingColor,
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
+                ?trailing,
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           child,
         ],
       ),
@@ -473,7 +484,6 @@ class _OrderPageState extends State<OrderPage> {
                       visible: _step == 0,
                       maintainState: true,
                       child: _stepCard(
-                        step: '1',
                         title: 'Chọn dịch vụ',
                         child: Column(
                           children: [
@@ -711,7 +721,6 @@ class _OrderPageState extends State<OrderPage> {
                       visible: _step == 1,
                       maintainState: true,
                       child: _stepCard(
-                        step: '2',
                         title: 'Thu gom & giao trả',
                         trailing: TextButton.icon(
                           onPressed: _pickAddress,
@@ -750,10 +759,24 @@ class _OrderPageState extends State<OrderPage> {
                                 labelText: 'Địa chỉ thu gom',
                                 prefixIcon: Icon(Icons.location_on_outlined),
                               ),
+                              onChanged: (_) => setState(() {}),
                               validator: (v) => (v == null || v.trim().isEmpty)
                                   ? 'Nhập địa chỉ thu gom'
                                   : null,
                             ),
+                            if (_addressIsNew)
+                              CheckboxListTile(
+                                value: _saveAddress,
+                                onChanged: (v) =>
+                                    setState(() => _saveAddress = v ?? false),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                title: const Text(
+                                  'Lưu địa chỉ này vào sổ để lần sau chọn nhanh',
+                                ),
+                              ),
                             const SizedBox(height: 12),
                             InkWell(
                               borderRadius: BorderRadius.circular(14),
@@ -836,7 +859,6 @@ class _OrderPageState extends State<OrderPage> {
                       visible: _step == 2,
                       maintainState: true,
                       child: _stepCard(
-                        step: '3',
                         title: 'Thanh toán & Tóm tắt',
                         child: Column(
                           children: [
