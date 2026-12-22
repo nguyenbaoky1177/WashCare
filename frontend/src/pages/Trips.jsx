@@ -274,7 +274,8 @@ export default function Trips() {
       && (!onlyMine || o.assignedStaffId === me.id)
       && (!needle || o.code.toLowerCase().includes(needle) || o.contactName.toLowerCase().includes(needle)
         || o.phone.includes(needle) || o.address.toLowerCase().includes(needle)))
-    .sort((a, b) => (a[activeTab.time] || a.deliveryAt).localeCompare(b[activeTab.time] || b.deliveryAt))
+    // Giờ hẹn sớm nhất lên trước; cùng khung giờ thì đơn mới đặt lên trước để không bị chìm cuối khung.
+    .sort((a, b) => (a[activeTab.time] || a.deliveryAt).localeCompare(b[activeTab.time] || b.deliveryAt) || b.id - a.id)
 
   // Đổi tab/bộ lọc thì quay về 60 thẻ đầu.
   const filterKey = [tab, area, onlyLate, onlyMine, needle].join('|')
