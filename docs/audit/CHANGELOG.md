@@ -1,3 +1,40 @@
+# Changelog audit đợt 2 – 22/12/2026
+
+### Backend
+- Thông báo:
+  - Bảng `Notifications` (lịch sử + outbox), `DeviceTokens`.
+  - `Notifier` (ma trận sự kiện), `NotificationDispatcher` (FCM HTTP v1, thử lại, xóa token hỏng).
+  - SignalR `/hubs/notify`, `ReminderService` (nhắc việc có DedupKey).
+- API mới:
+  - `/api/notifications` (phân trang, đọc, đọc tất cả), `/api/devices`.
+  - `/api/addresses` (CRUD, mặc định, import).
+  - `PUT /orders/{id}/pickup`, `GET /orders/attention`, bộ lọc `need`, `GET /admin/audit`.
+- Phân công NV chỉ dành cho admin. Khóa NV thì trả đơn về hàng chờ. Nhật ký cho dịch vụ, cấu hình, tài khoản, hoàn tiền, can thiệp đơn.
+- OTP gửi qua SMTP: không trả mã ở production, gửi lỗi thì hủy mã, chờ 60 giây giữa 2 lần xin mã.
+- Giờ mở cửa cấu hình được (`Settings.OpenHour/CloseHour`). Rate limit cấu hình được.
+- Index `(CreatedAt, Id)` và `(CustomerId, CreatedAt)`: danh sách đơn 13,2 giây → 14 ms ở 10.000 đơn.
+
+### Website
+- Trung tâm thông báo (nhóm theo ngày, ưu tiên, đọc tất cả, tải thêm, thông báo trình duyệt khi tab ẩn).
+- `useFetch` tự tải lại theo realtime.
+- Sổ địa chỉ, chọn địa chỉ khi đặt đơn, đổi giờ lấy đồ.
+- Phân công NV, dải "Cần xử lý", trang Nhật ký, cấu hình giờ mở cửa.
+- Nới cột chi tiết đơn; sửa câu chữ thông báo.
+
+### Mobile
+- Sổ địa chỉ qua API (chuyển dữ liệu cũ lên, bỏ trùng). Thông báo qua API.
+- Push FCM (cấu hình bằng `--dart-define`), realtime SignalR, banner trong app.
+- Mở đúng đơn khi nhấn thông báo (kể cả khi chưa đăng nhập).
+- Đổi giờ lấy đồ; giờ mở cửa theo cấu hình.
+- Bản release chỉ gọi HTTPS; kênh thông báo `orders` (ẩn nội dung trên màn khóa); quyền `POST_NOTIFICATIONS`.
+- Sửa `setState` trả Future (tab Đơn hàng không tự làm mới).
+- UI: Trang chủ gọn, đơn cần xác nhận giá lên đầu; màn Thông báo mới; nhãn thanh điều hướng.
+
+### Kiểm thử
+- `tests/smoke.mjs`: thông báo, địa chỉ, đổi giờ, phân công, khóa NV, nhật ký, OTP qua `tests/smtp-sink.mjs`.
+- `mobile/test/sync_models_test.dart`.
+- Script đo hiệu suất / tải đồng thời / kịch bản: kết quả trong ROUND2_REPORT.md.
+
 # Changelog audit – 22/12/2026
 
 ### Backend

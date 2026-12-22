@@ -26,20 +26,37 @@
 
 | ID | Mức | Vấn đề | Ảnh hưởng | Đề xuất |
 |---|---|---|---|---|
-| O01 | P1 (vận hành thật) | Quên mật khẩu **không có kênh gửi OTP** (không SMTP/SMS); chỉ Development trả mã trong response | Production: khách quên mật khẩu không tự lấy lại được | Tích hợp SMTP (VD Gmail SMTP/SendGrid) — cần tài khoản thật của tiệm |
-| O02 | P1 (vận hành thật) | APK **release** chặn HTTP (Android 9+). README hướng dẫn dùng `http://IP:5080` chỉ đúng với bản debug | APK release cài cho khách sẽ không kết nối được | Triển khai backend sau HTTPS (domain + reverse proxy). Không khuyến nghị bật cleartext |
-| O03 | P2 | Khách **không đổi được giờ lấy đồ** khi đơn đang chờ (chỉ đổi giờ giao từ bước báo giá) | Phải hủy và đặt lại | Thêm `PUT /orders/{id}/pickup` cho trạng thái Pending + UI 2 nền tảng |
-| O04 | P2 | Sổ địa chỉ Mobile lưu trên máy, không đồng bộ Web/thiết bị khác | Đổi máy mất địa chỉ | Thêm bảng `Address` nếu cần |
-| O05 | P2 | Không có nhật ký thao tác cho dịch vụ, bảng giá, tài khoản, cấu hình | Không truy vết được ai đổi giá/khóa tài khoản | Bảng `AuditLog` đơn giản |
-| O06 | P2 | Không có push notification (FCM token được lưu nhưng không gửi) | Khách chỉ biết khi mở app | Tích hợp FCM nếu cần |
+| O01 | P1 (vận hành thật) | **Đợt 2: đã làm phần mềm.** OTP gửi qua SMTP, kiểm thử bằng SMTP cục bộ. Còn cần tài khoản SMTP của tiệm | — | DEPLOYMENT.md mục 3 |
+| O02 | P1 | **Đợt 2: kết luận đợt 1 sai.** APK release KHÔNG bị chặn HTTP (dart:io bỏ qua chính sách Android), nên đã gửi mật khẩu qua HTTP. Đã sửa: app tự chặn (R2-02). Còn cần domain + HTTPS | — | DEPLOYMENT.md mục 2 |
+| O03 | P2 | **Đợt 2: đã sửa.** `PUT /orders/{id}/pickup` + UI Web/Mobile | — | — |
+| O04 | P2 | **Đợt 2: đã sửa.** Bảng `Addresses`, tự chuyển dữ liệu cũ từ máy lên | — | — |
+| O05 | P2 | **Đợt 2: đã sửa.** Bảng `AuditLogs` + trang Nhật ký | — | — |
+| O06 | P2 | **Đợt 2: đã làm phần mềm** (outbox + FCM + realtime + nhắc việc). **Chưa xác minh trên máy thật** (cần Firebase project) | — | DEPLOYMENT.md mục 4 |
 | O07 | P2 | `applicationId = com.example.washcare` | Không đưa lên Google Play được | Đổi package khi phát hành |
 | O08 | P2 | Bồi hoàn khiếu nại (`CompensationAmount`) không trừ vào doanh thu thống kê (khác với hoàn tiền) | Báo cáo doanh thu có thể cao hơn thực tế | Quyết định nghiệp vụ: bồi hoàn tính là chi phí hay giảm doanh thu |
 | O09 | P2 | Nhiều khách trùng số điện thoại: đơn tại quầy gắn vào khách đầu tiên tìm thấy | Hiếm, nhưng có thể gắn nhầm đơn | Cho NV chọn khách khi trùng SĐT |
-| O10 | P3 | Web ở 1200px: cột thao tác bên phải hẹp (chữ/nút bị cắt "Ghi chú (không bắ…") | Thẩm mỹ | Nới cột phải ở `lg`, hoặc xếp dưới ở < 1280px |
+| O10 | P3 | **Đợt 2: đã sửa** (cột `col-lg-5 col-xxl-4`, đã kiểm ảnh ở 1.200 px) | — | — |
 | O11 | P3 | Mobile: lỗi "Mật khẩu cần ít nhất 6 ký tự" không tự mất khi gõ lại (chỉ mất khi bấm Đăng nhập) | Gây hiểu nhầm | `autovalidateMode: onUserInteraction` |
-| O12 | P3 | Mobile: SnackBar che thanh điều hướng dưới | Thẩm mỹ | `SnackBarBehavior.floating` + margin |
+| O12 | P3 | **Đợt 2: một phần.** Banner trong app dạng floating, 4 giây; vẫn có thể đè thanh điều hướng | — | — |
 | O13 | P3 | Bundle Web 1 chunk 416 KB (119 KB gzip) | Chấp nhận được | Lazy-load trang admin nếu cần |
 | O14 | P3 | Rate limit theo IP: nhiều người sau cùng NAT (cùng Wi-Fi) chung 30 lần đăng nhập/phút | Hiếm | Giữ nguyên ở quy mô hiện tại |
+
+## Đợt 2: lỗi mới (chi tiết trong ROUND2_REPORT.md mục 3)
+
+| ID | Mức | Vấn đề | Trạng thái |
+|---|---|---|---|
+| R2-01 | P1 | Mobile `setState` trả về Future: tab Đơn hàng không bao giờ tự làm mới (logcat báo lỗi mỗi 15 giây) | Đã sửa, đã kiểm trên emulator |
+| R2-02 | P1 | APK release gửi HTTP không mã hóa | Đã sửa, đã kiểm APK release |
+| R2-03 | P1 | Danh sách đơn 13,2 giây ở 10.000 đơn | Đã sửa (index), còn 14 ms |
+| R2-04 | P1 | Báo giá chờ khách không ai được nhắc, đơn đình trệ | Đã sửa (push / realtime / nhắc việc) |
+| R2-05 | P1 | Không phân công được; NV nghỉ thì đơn kẹt | Đã sửa |
+| R2-06 | P2 | Giờ mở cửa viết cứng ở 3 nơi | Đã sửa |
+| R2-07 | P2 | Mobile xóa / đặt mặc định địa chỉ không bắt lỗi | Đã sửa |
+| R2-08 | P3 | Câu chữ "thông báo trên web" lỗi thời | Đã sửa |
+| R2-09 | P3 | Thanh điều hướng Mobile thiếu nhãn | Đã sửa |
+| R2-10 | P3 | Tab Đơn hàng Mobile bỏ dữ liệu cũ khi tải lại thất bại ("Tất cả (0)") | **Chưa sửa** |
+| R2-11 | P2 | Đóng hẳn app giữa chừng rồi đặt lại thì sinh Idempotency-Key mới, có thể tạo đơn trùng nếu lần trước máy chủ đã lưu | **Chưa sửa** (đề xuất lưu key nháp theo phiên đặt đơn) |
+| R2-12 | B | Chưa có ngày nghỉ lễ, công suất theo khung giờ, đối soát tiền mặt theo NV | **Chưa làm** (NOTIFICATIONS_AND_OPERATIONS.md mục 4) |
 
 ## Đánh giá UI/UX ngắn
 

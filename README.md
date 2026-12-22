@@ -162,7 +162,7 @@ flutter run
 
 - Mặc định trên **Android Emulator**, app tự kết nối tới `http://10.0.2.2:5080/api` (cùng máy chủ và database `GiatUiDb` với bản Web).
 - Khi chạy trên điện thoại thật cùng mạng Wi-Fi: chạy backend với `dotnet run --urls http://0.0.0.0:5080` rồi chạy `flutter run --dart-define=API_URL=http://<IP_MAY_TINH>:5080/api`.
-- Cách trên chỉ đúng với bản **debug** (`flutter run`). Bản **release** (`flutter build apk --release`) bị Android chặn kết nối HTTP: phải đưa backend lên HTTPS và dùng `API_URL=https://...`.
+- Cách trên chỉ dùng cho bản **debug** (`flutter run`). Bản **release** chỉ chấp nhận `API_URL=https://...` (ứng dụng tự chặn HTTP để không lộ mật khẩu). Cách đưa backend lên HTTPS, cấu hình email OTP và thông báo đẩy Firebase: xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 8. Báo cáo kiểm định
 
