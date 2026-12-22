@@ -10,6 +10,7 @@ import '../core/profile_cache.dart';
 import '../core/settings_service.dart';
 import '../models/models.dart';
 import '../widgets/settings/theme_language_bottom_sheet.dart';
+import '../widgets/push_denied_card.dart';
 import '../widgets/washcare_illustrations.dart';
 import '../widgets/washcare_ui.dart';
 import 'saved_addresses_page.dart';
@@ -403,6 +404,7 @@ class _AccountPageState extends State<AccountPage> {
                 ),
               ),
 
+              const PushDeniedCard(),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(16),

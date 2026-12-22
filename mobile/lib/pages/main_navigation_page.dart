@@ -46,6 +46,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> with WidgetsBin
     // Chạy nền: ngắt realtime (push đảm nhiệm). Quay lại: kết nối lại và tải dữ liệu bị lỡ.
     if (state == AppLifecycleState.resumed) {
       RealtimeService.resume();
+      PushService.recheck();
     } else if (state == AppLifecycleState.paused) {
       RealtimeService.stop();
     }

@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'api_client.dart';
 import 'app_nav.dart';
@@ -32,6 +33,22 @@ class PushService {
   /// Người dùng đã từ chối quyền thông báo (hiện gợi ý bật lại trong phần Tài khoản).
   static final ValueNotifier<bool> denied = ValueNotifier(false);
 
+  static const _system = MethodChannel('washcare/system');
+
+  /// Mở trang cài đặt thông báo của app (Android không hỏi lại quyền sau khi người dùng đã từ chối).
+  static Future<void> openSettings() => _system.invokeMethod('openNotificationSettings');
+
+  /// Đọc lại quyền khi quay về app (người dùng có thể vừa bật/tắt trong Cài đặt), không hiện hộp thoại.
+  static Future<void> recheck() async {
+    if (!_ready) return;
+    final s = await FirebaseMessaging.instance.getNotificationSettings();
+    denied.value = !_allowed(s.authorizationStatus);
+  }
+
+  // Android trả notDetermined khi quyền đã bị từ chối hẳn (không hỏi lại được) nên không so sánh với denied.
+  static bool _allowed(AuthorizationStatus s) =>
+      s == AuthorizationStatus.authorized || s == AuthorizationStatus.provisional;
+
   static Future<void> init() async {
     ApiClient.instance.beforeSignOut = onLogout;
     if (!configured) return;
@@ -60,7 +77,13 @@ class PushService {
     }
   }
 
+  static String? _lastOpened;
+
   static void _open(RemoteMessage m) {
+    // Khởi động lạnh: plugin có thể báo cùng một lần nhấn qua cả getInitialMessage và onMessageOpenedApp.
+    final key = m.messageId ?? m.data['notificationId'];
+    if (key != null && key == _lastOpened) return;
+    _lastOpened = key;
     final id = int.tryParse(m.data['orderId'] ?? '');
     if (id != null) AppNav.openOrder(id);
   }
@@ -70,7 +93,7 @@ class PushService {
     if (!_ready) return;
     try {
       final s = await FirebaseMessaging.instance.requestPermission();
-      denied.value = s.authorizationStatus == AuthorizationStatus.denied;
+      denied.value = !_allowed(s.authorizationStatus);
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _register(token);
     } catch (e) {

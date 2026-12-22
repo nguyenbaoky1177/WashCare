@@ -45,6 +45,8 @@ class AppNav {
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         behavior: SnackBarBehavior.floating,
+        // Thanh điều hướng nổi của app không thuộc Scaffold nên SnackBar không tự né: chừa chỗ phía dưới.
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 96),
         duration: const Duration(seconds: 4),
         content: Column(
           mainAxisSize: MainAxisSize.min,

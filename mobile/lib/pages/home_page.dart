@@ -13,6 +13,7 @@ import '../core/profile_cache.dart';
 import '../core/service_cache.dart';
 import '../core/settings_service.dart';
 import '../models/models.dart';
+import '../widgets/push_denied_card.dart';
 import '../widgets/order_status_badge.dart';
 import '../widgets/washcare_illustrations.dart';
 import '../widgets/washcare_ui.dart';
@@ -417,6 +418,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   // 1. IMMERSIVE FULL-BLEED CURVED HERO WITH 60FPS ANIMATED WASHER
                   _buildImmersiveHero(topPad, allServices),
+                  const PushDeniedCard(),
 
                   // 2. LIVE ORDER TRACKER WITH 7-STAGE VISUAL TIMELINE
                   FutureBuilder<List<OrderModel>>(
