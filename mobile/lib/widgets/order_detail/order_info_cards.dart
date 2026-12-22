@@ -187,7 +187,7 @@ class _TransferCardState extends State<TransferCard> {
     }
     final qrUrl = VietQrHelper.generateQrUrl(
       amount: widget.order.totalPrice,
-      orderId: widget.order.id,
+      orderCode: widget.order.displayCode,
       bankId: widget.shop.bankCode,
       accountNo: widget.shop.bankAccountNo,
       accountName: widget.shop.bankAccountName,
@@ -205,7 +205,39 @@ class _TransferCardState extends State<TransferCard> {
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: Image.network(qrUrl, height: 220, fit: BoxFit.contain),
+            child: Image.network(
+              qrUrl,
+              height: 220,
+              fit: BoxFit.contain,
+              // Mất mạng / dịch vụ QR lỗi: vẫn chuyển tay được theo số tài khoản và nội dung bên dưới.
+              errorBuilder: (_, _, _) => Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Chưa tải được mã QR. Bạn có thể chuyển khoản theo thông tin bên dưới.',
+                  style: TextStyle(color: context.mutedColor),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Giống Web: khách chuyển tay cần biết số tiền và nội dung (mã đơn) để tiệm đối soát.
+          SelectableText.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Số tiền '),
+                TextSpan(
+                  text: formatVnd(widget.order.totalPrice),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const TextSpan(text: ' · Nội dung '),
+                TextSpan(
+                  text: widget.order.displayCode,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
           SizedBox(
