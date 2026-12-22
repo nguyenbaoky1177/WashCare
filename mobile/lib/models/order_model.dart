@@ -1,3 +1,5 @@
+import '../core/format.dart';
+
 import 'package:flutter/material.dart';
 
 import 'order_item_model.dart';
@@ -274,10 +276,21 @@ class OrderModel {
       ? 'Chưa có thông tin'
       : _formatPrice(codCollectedAmount!);
 
-  String _formatPrice(double amount) =>
-      '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')} đ';
+  String _formatPrice(double amount) => formatVnd(amount);
 
   bool get canCancel => isPending && momoPaymentStatus == 'unpaid';
+
+  /// Việc sắp diễn ra theo trạng thái, để khách không phải đọc cả dòng thời gian.
+  String? get nextStepHint => switch (status) {
+    'pending' => 'Tiệm đến lấy đồ lúc $formattedPickupTime',
+    'received' => 'Tiệm đang cân/đếm đồ, bạn sẽ nhận báo giá để xác nhận',
+    'quoted' => 'Tiệm đã cân đồ, chờ bạn đồng ý giá trước khi giặt',
+    'washing' => 'Dự kiến giao lúc $formattedDeliveryTime',
+    'done' => 'Đồ đã giặt xong, tiệm giao lúc $formattedDeliveryTime',
+    'delivering' => 'Nhân viên đang giao, vui lòng để ý điện thoại',
+    'returning' => 'Tiệm đang sắp xếp mang trả lại đồ cho bạn',
+    _ => null,
+  };
 
   bool get isPending => status == 'pending';
   bool get isQuoted => status == 'quoted';

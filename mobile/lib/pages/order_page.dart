@@ -1,3 +1,5 @@
+import '../core/format.dart';
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -19,7 +21,10 @@ import '../widgets/washcare_ui.dart';
 import 'saved_addresses_page.dart';
 
 class OrderPage extends StatefulWidget {
-  const OrderPage({super.key});
+  const OrderPage({super.key, this.initialQuantities = const {}});
+
+  /// Số lượng chọn sẵn theo mã dịch vụ: dịch vụ vừa xem ở Trang chủ, hoặc các món của đơn cũ khi "Đặt lại".
+  final Map<int, double> initialQuantities;
 
   @override
   State<OrderPage> createState() => _OrderPageState();
@@ -107,6 +112,10 @@ class _OrderPageState extends State<OrderPage> {
       for (final s in _services) {
         _quantities.putIfAbsent(s.id, () => 0);
       }
+      for (final e in widget.initialQuantities.entries) {
+        // Dịch vụ đã ngừng không có trong bảng giá: bỏ qua, khách thấy ngay ở bước chọn dịch vụ.
+        if (_quantities.containsKey(e.key)) _quantities[e.key] = e.value;
+      }
     } catch (_) {
       if (mounted) {
         _loadError = 'Không tải được bảng giá. Kiểm tra kết nối và thử lại.';
@@ -137,8 +146,7 @@ class _OrderPageState extends State<OrderPage> {
   double get _finalTotal =>
       (_subtotal + _shippingFee - _loyaltyDiscount).clamp(0, double.infinity);
 
-  String _money(double v) =>
-      '${v.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.')}đ';
+  String _money(double v) => formatVnd(v);
 
   String _fmtDateTime(DateTime d) {
     String two(int n) => n.toString().padLeft(2, '0');

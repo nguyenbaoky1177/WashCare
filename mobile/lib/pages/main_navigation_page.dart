@@ -92,7 +92,10 @@ class _MainNavigationPageState extends State<MainNavigationPage>
         index: _selectedIndex,
         children: [
           _loadedTabs.contains(0)
-              ? HomePage(isVisible: _selectedIndex == 0)
+              ? HomePage(
+                  isVisible: _selectedIndex == 0,
+                  onOpenOrders: () => _selectTab(1),
+                )
               : const SizedBox.shrink(),
           _loadedTabs.contains(1)
               ? ActiveOrdersPage(isVisible: _selectedIndex == 1)

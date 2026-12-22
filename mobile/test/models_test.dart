@@ -77,7 +77,7 @@ void main() {
       expect(item.serviceName, 'Giặt sấy');
       expect(item.serviceUnit, 'kg');
       expect(item.formattedQuantity, '3.5');
-      expect(item.formattedSubtotal, '87.500 đ');
+      expect(item.formattedSubtotal, '87.500đ');
     });
   });
 
@@ -159,7 +159,7 @@ void main() {
       expect(order.isActive, isTrue);
       expect(order.isCompleted, isFalse);
       expect(order.statusDisplayName, 'Chờ lấy đồ');
-      expect(order.formattedTotalPrice, '150.000 đ');
+      expect(order.formattedTotalPrice, '150.000đ');
       expect(order.items.length, 1);
       expect(order.items.first.serviceName, 'Giặt hấp');
     });

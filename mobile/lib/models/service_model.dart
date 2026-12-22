@@ -1,3 +1,5 @@
+import '../core/format.dart';
+
 import 'package:flutter/material.dart';
 
 class ServiceModel {
@@ -59,9 +61,7 @@ class ServiceModel {
   }
 
   String get formattedPrice {
-    return price
-        .toStringAsFixed(0)
-        .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.');
+    return formatVnd(price, unit: false);
   }
 
   IconData get iconData {

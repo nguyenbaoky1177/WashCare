@@ -1,3 +1,5 @@
+import '../core/format.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -291,9 +293,7 @@ class _WashCareVipCardState extends State<WashCareVipCard>
     super.dispose();
   }
 
-  String _money(double v) => v
-      .toStringAsFixed(0)
-      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.');
+  String _money(double v) => formatVnd(v, unit: false);
 
   @override
   Widget build(BuildContext context) {

@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app_colors.dart';
+import '../../core/design_tokens.dart';
+import '../../models/models.dart';
+import '../order_status_badge.dart';
+
+/// Phần đơn hàng của Trang chủ, đổi theo tình huống của khách:
+/// đơn cần khách xác nhận giá đứng đầu và nổi bật; đơn đang xử lý hiện gọn kèm việc sắp diễn ra;
+/// khách chưa từng đặt thấy 3 bước dịch vụ; không có đơn đang chạy thì không hiện khối trống.
+class HomeOrdersSection extends StatelessWidget {
+  const HomeOrdersSection({
+    super.key,
+    required this.orders,
+    required this.isNewCustomer,
+    required this.onOpen,
+    required this.onSeeAll,
+  });
+
+  static const maxRows = 3;
+
+  final List<OrderModel> orders;
+  final bool isNewCustomer;
+  final ValueChanged<OrderModel> onOpen;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    if (orders.isEmpty) {
+      return isNewCustomer ? const _HowItWorks() : const SizedBox.shrink();
+    }
+    final waiting = orders.where((o) => o.isQuoted).toList();
+    final running = orders.where((o) => !o.isQuoted).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final o in waiting) ...[
+          _QuoteCard(order: o, onTap: () => onOpen(o)),
+          const SizedBox(height: 10),
+        ],
+        if (running.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Đơn đang xử lý (${running.length})',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: context.headingColor,
+                    ),
+                  ),
+                ),
+                if (running.length > maxRows)
+                  TextButton(
+                    onPressed: onSeeAll,
+                    child: const Text('Xem tất cả'),
+                  ),
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: context.cardSurface,
+              borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+              border: Border.all(color: context.cardOutline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, o) in running.take(maxRows).indexed) ...[
+                  if (i > 0) Divider(height: 1, color: context.cardOutline),
+                  _OrderRow(order: o, onTap: () => onOpen(o)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _QuoteCard extends StatelessWidget {
+  const _QuoteCard({required this.order, required this.onTap});
+
+  final OrderModel order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDarkTheme;
+    return Material(
+      color: dark ? const Color(0xFF3A2C0A) : const Color(0xFFFFF8E6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+        side: const BorderSide(color: Color(0xFFF0B429)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.scale_rounded,
+                    size: 18,
+                    color: Color(0xFFB7791F),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Cần bạn xác nhận giá · ${order.displayCode}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: dark ? Colors.white : const Color(0xFF7A4A00),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tiệm đã cân đồ. Giá mới ${order.formattedTotalPrice}, '
+                'tiệm chỉ giặt sau khi bạn đồng ý.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: context.detailColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: amberAccent,
+                    foregroundColor: amberInk,
+                    minimumSize: const Size(0, 46),
+                  ),
+                  onPressed: onTap,
+                  child: const Text('Xem báo giá & xác nhận'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderRow extends StatelessWidget {
+  const _OrderRow({required this.order, required this.onTap});
+
+  final OrderModel order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        order.displayCode,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: context.headingColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: OrderStatusBadge(order: order, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  if (order.nextStepHint case final hint?) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      hint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.mutedColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              order.formattedTotalPrice,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: context.detailColor,
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
+
+  static const _steps = [
+    (
+      Icons.event_available_rounded,
+      'Đặt lịch',
+      'Chọn dịch vụ và giờ tiệm đến lấy đồ',
+    ),
+    (
+      Icons.scale_rounded,
+      'Tiệm cân & báo giá',
+      'Bạn đồng ý giá rồi tiệm mới giặt',
+    ),
+    (
+      Icons.local_shipping_rounded,
+      'Giao tận nơi',
+      'Thanh toán khi nhận hoặc chuyển khoản',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.cardSurface,
+        borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+        border: Border.all(color: context.cardOutline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'WashCare hoạt động thế nào?',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: context.headingColor,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final (i, (icon, title, text)) in _steps.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: context.isDarkTheme
+                        ? const Color(0xFF1E2B45)
+                        : paleBlue,
+                    child: Icon(icon, size: 18, color: primaryBlue),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${i + 1}. $title',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: context.headingColor,
+                          ),
+                        ),
+                        Text(
+                          text,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.mutedColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

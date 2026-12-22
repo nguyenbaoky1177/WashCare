@@ -1,3 +1,5 @@
+import 'format.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,8 +45,7 @@ class VietQrHelper {
       accountName: accountName,
     );
 
-    final formattedAmount =
-        '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')} đ';
+    final formattedAmount = formatVnd(amount);
 
     final transferContent = 'WASHCARE DON $orderId';
 

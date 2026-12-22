@@ -1,3 +1,5 @@
+import '../core/format.dart';
+
 class OrderItemModel {
   final int? id;
   final int? orderId;
@@ -66,6 +68,6 @@ class OrderItemModel {
   }
 
   String get formattedSubtotal {
-    return '${subtotal.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')} đ';
+    return formatVnd(subtotal);
   }
 }
