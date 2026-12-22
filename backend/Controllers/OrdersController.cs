@@ -2,7 +2,10 @@ using GiatUi.Api.Data;
 using GiatUi.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace GiatUi.Api.Controllers;
 
@@ -36,9 +39,24 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     }
 
     /// <summary>
-    /// Công suất giao nhận: khung giờ đã đủ số đơn chờ lấy thì từ chối và gợi ý khung trống gần nhất.
-    /// shortcut: hai đơn đặt cùng lúc vào khung còn 1 chỗ có thể cùng lọt (vượt 1 đơn); cần khóa theo khung nếu tiệm đông.
+    /// Giữ chỗ khung giờ lấy đồ: mở transaction và lấy khóa ứng dụng SQL Server theo khung (sp_getapplock),
+    /// để bước đếm số đơn trong khung và bước ghi đơn diễn ra liền một mạch, không request nào chen vào giữa.
+    /// Mỗi request chỉ giữ một khóa nên không thể deadlock giữa các khóa. Không giới hạn công suất thì không khóa.
     /// </summary>
+    private async Task<(IDbContextTransaction? Tx, string? Error)> LockSlot(DateTime pickup)
+    {
+        if ((await Shop()).MaxPickupsPerHour <= 0) return (null, null);
+        var tx = await db.Database.BeginTransactionAsync();
+        var result = new SqlParameter("@r", SqlDbType.Int) { Direction = ParameterDirection.Output };
+        await db.Database.ExecuteSqlRawAsync(
+            "EXEC @r = sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000",
+            new SqlParameter("@res", $"pickup-slot:{Schedule.SlotStart(pickup):yyyyMMddHH}"), result);
+        if ((int)result.Value >= 0) return (tx, null);
+        await tx.DisposeAsync();
+        return (null, "Đang có nhiều khách đặt cùng khung giờ này, vui lòng thử lại sau vài giây.");
+    }
+
+    /// <summary>Công suất giao nhận: khung giờ đã đủ số đơn chờ lấy thì từ chối và gợi ý khung trống gần nhất. Gọi sau LockSlot.</summary>
     private async Task<string?> CheckCapacity(DateTime pickup, int exceptOrderId = 0)
     {
         var s = await Shop();
@@ -213,22 +231,20 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id) => await Find(id) is { } o ? Ok(OrderViews.Detail(o)) : Missing();
 
+    private async Task<Order?> FindByIdempotencyKey(int userId, string key) => string.IsNullOrEmpty(key) ? null
+        : await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.History)
+            .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == key);
+
     [HttpPost, Authorize(Roles = "Customer")]
     public async Task<IActionResult> Create(CreateOrderRequest r)
     {
         var userId = User.Id();
         var idemKey = Request.Headers["Idempotency-Key"].ToString().Trim();
         if (idemKey.Length > 64) return Fail("Idempotency-Key quá dài.");
-        if (!string.IsNullOrEmpty(idemKey))
-        {
-            var existing = await db.Orders.Include(o => o.Items).Include(o => o.History)
-                .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == idemKey);
-            if (existing is not null) return Ok(OrderViews.Detail(existing));
-        }
+        if (await FindByIdempotencyKey(userId, idemKey) is { } existing) return Ok(OrderViews.Detail(existing));
 
         if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         if ((await CheckHours(r.PickupAt) ?? await CheckHours(r.DeliveryAt)) is { } hourError) return Fail(hourError);
-        if (await CheckCapacity(r.PickupAt) is { } capacityError) return Fail(capacityError);
         if (r.Items.Select(i => i.ServiceId).Distinct().Count() != r.Items.Count) return Fail("Dịch vụ bị trùng trong đơn.");
 
         var ids = r.Items.Select(i => i.ServiceId).ToList();
@@ -236,6 +252,13 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         if (services.Count != ids.Count) return Fail("Có dịch vụ không còn được cung cấp, hãy chọn lại.");
 
         if (Schedule.CheckDelivery(r.PickupAt, r.DeliveryAt, services.Values.Max(s => s.EstimatedHours)) is { } deliveryError) return Fail(deliveryError);
+
+        var (slotTx, lockError) = await LockSlot(r.PickupAt);
+        await using var _ = slotTx;
+        if (lockError is not null) return Fail(lockError);
+        // Bản gửi lại đã chờ khóa trong lúc bản đầu ghi đơn: trả lại đơn đó thay vì báo khung kín.
+        if (slotTx is not null && await FindByIdempotencyKey(userId, idemKey) is { } placed) return Ok(OrderViews.Detail(placed));
+        if (await CheckCapacity(r.PickupAt) is { } capacityError) return Fail(capacityError);
 
         var order = new Order
         {
@@ -273,12 +296,11 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         catch (DbUpdateException) when (order.IdempotencyKey != null)
         {
             // Hai request cùng khóa gửi đồng thời: unique index chặn bản thứ hai, trả lại đơn đã tạo.
+            if (slotTx is not null) await slotTx.RollbackAsync();
             db.ChangeTracker.Clear();
-            var existing = await db.Orders.AsNoTracking().Include(o => o.Items).Include(o => o.History)
-                .FirstOrDefaultAsync(o => o.CustomerId == userId && o.IdempotencyKey == order.IdempotencyKey);
-            if (existing is null) throw;
-            return Ok(OrderViews.Detail(existing));
+            return await FindByIdempotencyKey(userId, idemKey) is { } first ? Ok(OrderViews.Detail(first)) : throw new InvalidOperationException("Trùng Idempotency-Key nhưng không tìm thấy đơn.");
         }
+        if (slotTx is not null) await slotTx.CommitAsync();
         // Báo tiệm sau khi đơn đã có mã; lỗi ở bước này không làm hỏng đơn đã đặt.
         try { await Notify(order, OrderEvent.Placed); await db.SaveChangesAsync(); }
         catch (DbUpdateException) { db.ChangeTracker.Clear(); }
@@ -437,15 +459,19 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         var delivery = r.DeliveryAt ?? o.DeliveryAt.Add(r.PickupAt - o.PickupAt);
         if (await CheckHours(r.PickupAt) is { } e1) return Fail(e1);
-        if (await CheckCapacity(r.PickupAt, o.Id) is { } capacityError) return Fail(capacityError);
         if (Schedule.CheckDelivery(r.PickupAt, delivery, await ProcessingHours(o)) is { } deliveryError) return Fail(deliveryError);
         if (await CheckHours(delivery) is { } e2) return Fail(r.DeliveryAt is null ? $"Giờ giao dời theo sẽ là {delivery:HH:mm dd/MM}, ngoài giờ tiệm. Hãy chọn giờ giao khác." : e2);
+        var (slotTx, lockError) = await LockSlot(r.PickupAt);
+        await using var _ = slotTx;
+        if (lockError is not null) return Fail(lockError);
+        if (await CheckCapacity(r.PickupAt, o.Id) is { } capacityError) return Fail(capacityError);
         ApplyRowVersion(o);
         (o.PickupAt, o.DeliveryAt) = (r.PickupAt, delivery);
         var text = $"Đổi lịch: lấy đồ {r.PickupAt:HH:mm dd/MM/yyyy}, giao {delivery:HH:mm dd/MM/yyyy}";
         await AddHistory(o, text);
         await Notify(o, User.IsStaff() ? OrderEvent.ShopRescheduled : OrderEvent.CustomerRescheduled, $"Lấy đồ {Notifier.Fmt(r.PickupAt)}, giao {Notifier.Fmt(delivery)}.");
         await db.SaveChangesAsync();
+        if (slotTx is not null) await slotTx.CommitAsync();
         return Ok(OrderViews.Detail(o));
     }
 
