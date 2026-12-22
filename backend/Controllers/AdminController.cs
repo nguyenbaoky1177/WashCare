@@ -33,7 +33,8 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
             q = q.Trim();
             query = query.Where(u => u.FullName.Contains(q) || u.Email.Contains(q) || u.Phone.Contains(q));
         }
-        var list = await query.OrderByDescending(u => u.CreatedAt).Take(200).ToListAsync();
+        // Tài khoản đang hoạt động lên trước: tài khoản đã khóa (nhân viên nghỉ) không che người đang làm.
+        var list = await query.OrderByDescending(u => u.IsActive).ThenByDescending(u => u.CreatedAt).Take(200).ToListAsync();
         var ids = list.Select(u => u.Id).ToList();
         var orderStats = await db.Orders.AsNoTracking()
             .Where(o => ids.Contains(o.CustomerId))
