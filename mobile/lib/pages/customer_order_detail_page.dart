@@ -487,7 +487,9 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                             ),
                             Text(
                               // Trước khi tiệm cân/đếm và khách đồng ý báo giá, số tiền chỉ là tạm tính.
-                              '${_order.isPending || _order.status == 'received' ? 'Tạm tính · ' : ''}$methodLabel · $payLabel',
+                              _order.isNoCharge
+                                  ? payLabel
+                                  : '${_order.isPending || _order.status == 'received' ? 'Tạm tính · ' : ''}$methodLabel · $payLabel',
                               style: TextStyle(
                                 color: context.mutedColor,
                                 fontSize: 13,
