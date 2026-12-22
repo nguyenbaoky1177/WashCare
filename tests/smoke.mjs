@@ -194,6 +194,31 @@ assert.equal(created.imageUrl, url)
 await call('PUT', `/api/services/${created.id}`, { token: admin, body: { ...body, price: -1 }, expect: 400 })
 await call('DELETE', `/api/services/${created.id}`, { token: admin })
 
+// Bấm đặt đơn nhiều lần cùng lúc (cùng Idempotency-Key): chỉ tạo 1 đơn, không lỗi 500
+const idem = { Authorization: `Bearer ${cus}`, 'Content-Type': 'application/json', 'Idempotency-Key': `smoke-${Date.now()}` }
+const burst = await Promise.all([1, 2, 3].map(() => fetch(BASE + '/api/orders', { method: 'POST', headers: idem, body: JSON.stringify(order()) })))
+assert.deepEqual(burst.map((x) => x.status), [200, 200, 200])
+assert.equal(new Set(await Promise.all(burst.map(async (x) => (await x.json()).id))).size, 1)
+
+// Giờ gửi kèm múi giờ UTC ("Z") được đổi về giờ tiệm
+const z = new Date(); z.setDate(z.getDate() + 1); z.setHours(9, 0, 0, 0)
+const zo = await call('POST', '/api/orders', { token: cus, body: order({ pickupAt: z.toISOString(), deliveryAt: new Date(z.getTime() + 48 * 3600000).toISOString() }) })
+assert.equal(zo.pickupAt, at(1, 9))
+
+// Gom tuyến không được đưa đơn đang giao về "đã giặt xong" (phải ghi lý do giao thất bại)
+const bo = await pair(1)
+await call('POST', `/api/orders/${bo.id}/status`, { token: staff, body: { status: 'Received' } })
+await call('PUT', `/api/orders/${bo.id}/items`, { token: staff, body: [{ serviceId: shoe.id, quantity: 1 }] })
+for (const status of ['Done', 'Delivering']) await call('POST', `/api/orders/${bo.id}/status`, { token: staff, body: { status } })
+await call('POST', '/api/orders/batch-status', { token: staff, body: { orderIds: [bo.id], status: 'Done' }, expect: 400 })
+
+// OTP đặt lại mật khẩu: sai 5 lần thì mã bị hủy
+const fp = await call('POST', '/api/auth/forgot-password', { body: { email } })
+for (let i = 0; i < 4; i++) await call('POST', '/api/auth/reset-password', { body: { email, code: fp.demoCode === '000000' ? '111111' : '000000', newPassword: 'Test@123' }, expect: 400 })
+const locked = await call('POST', '/api/auth/reset-password', { body: { email, code: '000000' === fp.demoCode ? '111111' : '000000', newPassword: 'Test@123' }, expect: 400 })
+assert.match(locked.message, /quá 5 lần/)
+await call('POST', '/api/auth/reset-password', { body: { email, code: fp.demoCode, newPassword: 'Test@123' }, expect: 400 }) // mã đúng cũng không dùng được nữa
+
 // Khóa tài khoản có hiệu lực ngay với token cũ
 await call('PUT', `/api/admin/users/${reg.user.id}`, { token: admin, body: { role: 'Customer', isActive: false } })
 await call('GET', '/api/orders', { token: cus, expect: 401 })
