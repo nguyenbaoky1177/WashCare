@@ -32,7 +32,8 @@ public class SuggestService(IConfiguration config, ILogger<SuggestService> log)
             var tags = s.Tags.ToLowerInvariant().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var reasons = new List<string>();
             var score = 0;
-            if (tags.Contains(type)) { score += 4; reasons.Add($"phù hợp với {type}"); }
+            // Loại đồ quyết định: chất liệu + cần gấp (tối đa 6) không được đẩy dịch vụ sai loại (vd. giặt sấy cho giày) lên trên.
+            if (tags.Contains(type)) { score += 10; reasons.Add($"phù hợp với {type}"); }
             if (tags.Contains(mat)) { score += 3; reasons.Add($"hợp chất liệu {mat}"); }
             var hits = tags.Where(t => t != type && t != mat && free.Contains($" {t} ")).ToList();
             if (hits.Count > 0) { score += 2 * hits.Count; reasons.Add($"khớp mô tả: {string.Join(", ", hits)}"); }

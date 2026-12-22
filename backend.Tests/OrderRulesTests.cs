@@ -232,3 +232,18 @@ public class ComplaintTests
     public void Only_after_items_came_back(OrderStatus status, bool allowed) =>
         Assert.Equal(allowed, OrderFlow.CanComplain(new Order { Status = status }));
 }
+
+public class SuggestRulesTests
+{
+    [Fact]
+    public void ItemTypeOutranksMaterialAndUrgency()
+    {
+        var services = new[]
+        {
+            new Service { Id = 1, Name = "Giặt sấy hỏa tốc", Price = 25000, EstimatedHours = 6, Tags = "quần áo,cotton" },
+            new Service { Id = 2, Name = "Giặt giày sneaker", Price = 50000, EstimatedHours = 48, Tags = "giày" },
+        };
+        var r = SuggestService.ByRules(services, "giày", "cotton", "", urgent: true);
+        Assert.Equal(2, r.Suggestions[0].ServiceId);
+    }
+}
