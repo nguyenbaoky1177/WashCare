@@ -44,6 +44,9 @@ public static class Schedule
         return set;
     }
 
+    /// <summary>Khung giờ lấy đồ: tính theo giờ tròn (9:00–9:59 là một khung).</summary>
+    public static DateTime SlotStart(DateTime t) => new(t.Year, t.Month, t.Day, t.Hour, 0, 0);
+
     public static bool IsClosed(DateTime t, string closedDates) =>
         ParseClosedDates(closedDates)?.Contains(DateOnly.FromDateTime(t)) == true;
 

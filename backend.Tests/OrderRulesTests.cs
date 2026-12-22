@@ -214,3 +214,10 @@ public class ClosedDatesTests
         Assert.False(Schedule.IsClosed(new DateTime(2027, 2, 16, 9, 0, 0), "2027-02-17"));
     }
 }
+
+public class SlotTests
+{
+    [Fact]
+    public void Slot_is_the_whole_hour() =>
+        Assert.Equal(new DateTime(2027, 3, 1, 9, 0, 0), Schedule.SlotStart(new DateTime(2027, 3, 1, 9, 45, 30)));
+}

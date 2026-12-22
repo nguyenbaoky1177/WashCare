@@ -162,6 +162,8 @@ public class ShopSettings
     public int CloseHour { get; set; } = 21;
     /// <summary>Ngày tiệm nghỉ (lễ, Tết), dạng "yyyy-MM-dd" cách nhau bởi dấu phẩy: không nhận lịch lấy/giao.</summary>
     [MaxLength(1000)] public string ClosedDates { get; set; } = "";
+    /// <summary>Số đơn tối đa cần đi lấy trong cùng 1 giờ (theo số người giao nhận); 0 = không giới hạn.</summary>
+    public int MaxPickupsPerHour { get; set; }
     [MaxLength(500)] public string CompensationPolicy { get; set; } = "Tiệm cam kết kiểm đếm kỹ và bồi hoàn đến 100% giá trị đơn hoặc thỏa thuận đền bù khi xảy ra thiếu đồ, hư hại do lỗi quy trình giặt ủi.";
 }
 

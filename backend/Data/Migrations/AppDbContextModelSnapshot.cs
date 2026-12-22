@@ -619,6 +619,9 @@ namespace GiatUi.Api.Data.Migrations
                     b.Property<int>("LoyaltyEveryOrders")
                         .HasColumnType("int");
 
+                    b.Property<int>("MaxPickupsPerHour")
+                        .HasColumnType("int");
+
                     b.Property<string>("MomoPhone")
                         .IsRequired()
                         .HasMaxLength(15)

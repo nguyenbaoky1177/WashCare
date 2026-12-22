@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../context.jsx'
 import { dateTime, money } from '../format.js'
-import { Empty, Loading, Modal, PageHead, PaymentBadge, StatusBadge, useFetch } from '../ui.jsx'
+import { Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge, useFetch } from '../ui.jsx'
 
 const TABS = [
   { key: 'pickup', title: 'Đi lấy', icon: 'box-arrow-up', time: 'pickupAt', match: (o) => o.status === 'Pending', empty: 'Không có đơn chờ lấy.', batchable: true },
@@ -185,6 +185,35 @@ function Trip({ order, time, busy, ask, me, onAssign, selectable, checked, onTog
   )
 }
 
+/** Hết ca: xem việc đang giữ, tiền mặt cần nộp, trả các chuyến chưa đi về hàng chờ cho ca sau. */
+function Handover({ onClose, onDone }) {
+  const { data, error } = useFetch('/shift')
+  const [note, setNote] = useState('')
+  return (
+    <Modal title="Bàn giao ca" onClose={onClose}>
+      {!data ? <Loading error={error} /> : (
+        <Form onCancel={onClose} submit={`Trả ${data.releasable} chuyến về hàng chờ`} onSubmit={async () => {
+          const r = await api('/shift/handover', { method: 'POST', body: { note } })
+          onDone(`Đã bàn giao ${r.released} chuyến. Quản lý đã được báo.`)
+        }}>
+          <dl className="row small mb-3">
+            <dt className="col-7 fw-normal text-secondary">Tiền mặt thu hôm nay (cần nộp)</dt><dd className="col-5 text-end fw-bold tnum">{money(data.cashToHandIn)}</dd>
+            <dt className="col-7 fw-normal text-secondary">Chuyến chưa đi (sẽ trả về hàng chờ)</dt><dd className="col-5 text-end fw-bold">{data.releasable}</dd>
+            <dt className="col-7 fw-normal text-secondary">Đơn đang trên đường giao/trả</dt><dd className="col-5 text-end fw-bold">{data.onTheRoad}</dd>
+          </dl>
+          {data.onTheRoad > 0 && <div className="alert alert-warning py-2 small">Đơn đang giao/trả không bàn giao được: hãy hoàn tất hoặc báo giao thất bại trước.</div>}
+          {data.open.length > 0 && (
+            <ul className="list-unstyled small mb-3">
+              {data.open.map((o) => <li key={o.id} className="d-flex justify-content-between gap-2 py-1 border-bottom"><span><Link to={`/don-hang/${o.id}`}>{o.code}</Link> · {o.contactName}</span><StatusBadge value={o.status} /></li>)}
+            </ul>
+          )}
+          <Field label="Ghi chú cho ca sau (không bắt buộc)" as="textarea" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Form>
+      )}
+    </Modal>
+  )
+}
+
 export default function Trips() {
   const { user: me, notify } = useApp()
   const { data, error, reload } = useFetch('/orders/trips', 60000)
@@ -197,6 +226,7 @@ export default function Trips() {
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState(null)
   const close = useCallback(() => !busy && setPending(null), [busy])
+  const [handover, setHandover] = useState(false)
 
   const switchTab = (next) => { setTab(next); setArea(''); setSelected([]) }
   const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
@@ -269,7 +299,9 @@ export default function Trips() {
     <>
       <PageHead eyebrow="Vận hành" title="Giao nhận & gom tuyến" text="Tách riêng từng luồng xử lý, hỗ trợ tìm nhanh và gom nhiều đơn cùng tuyến đường.">
         <button type="button" className="btn btn-outline-primary" onClick={reload}><i className="bi bi-arrow-clockwise" aria-hidden="true" />Làm mới</button>
+        <button type="button" className="btn btn-outline-secondary" onClick={() => setHandover(true)}><i className="bi bi-arrow-left-right" aria-hidden="true" />Bàn giao ca</button>
       </PageHead>
+      {handover && <Handover onClose={() => setHandover(false)} onDone={(msg) => { setHandover(false); notify(msg); reload() }} />}
 
       {!data ? <Loading error={error} /> : (
         <>

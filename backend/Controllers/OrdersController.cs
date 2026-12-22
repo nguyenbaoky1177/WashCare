@@ -35,6 +35,24 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         return Schedule.InHours(t, s.OpenHour, s.CloseHour) ? null : $"{what} từ {s.OpenHour}:00 đến {s.CloseHour}:00.";
     }
 
+    /// <summary>
+    /// Công suất giao nhận: khung giờ đã đủ số đơn chờ lấy thì từ chối và gợi ý khung trống gần nhất.
+    /// shortcut: hai đơn đặt cùng lúc vào khung còn 1 chỗ có thể cùng lọt (vượt 1 đơn); cần khóa theo khung nếu tiệm đông.
+    /// </summary>
+    private async Task<string?> CheckCapacity(DateTime pickup, int exceptOrderId = 0)
+    {
+        var s = await Shop();
+        if (s.MaxPickupsPerHour <= 0) return null;
+        async Task<bool> Full(DateTime slot) => await db.Orders.CountAsync(o => o.Id != exceptOrderId && o.Status == OrderStatus.Pending
+            && o.PickupAt >= slot && o.PickupAt < slot.AddHours(1)) >= s.MaxPickupsPerHour;
+        var start = Schedule.SlotStart(pickup);
+        if (!await Full(start)) return null;
+        for (var slot = start.AddHours(1); slot < start.AddDays(3); slot = slot.AddHours(1))
+            if (await CheckHours(slot) is null && !await Full(slot))
+                return $"Khung {start:HH:mm} ngày {start:dd/MM} đã kín lịch lấy đồ. Khung trống gần nhất: {slot:HH:mm dd/MM}.";
+        return $"Khung {start:HH:mm} ngày {start:dd/MM} đã kín lịch lấy đồ, hãy chọn ngày khác.";
+    }
+
     /// <summary>Giờ xử lý lâu nhất trong các dịch vụ của đơn.</summary>
     private async Task<int> ProcessingHours(Order o)
     {
@@ -210,6 +228,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
 
         if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         if ((await CheckHours(r.PickupAt) ?? await CheckHours(r.DeliveryAt)) is { } hourError) return Fail(hourError);
+        if (await CheckCapacity(r.PickupAt) is { } capacityError) return Fail(capacityError);
         if (r.Items.Select(i => i.ServiceId).Distinct().Count() != r.Items.Count) return Fail("Dịch vụ bị trùng trong đơn.");
 
         var ids = r.Items.Select(i => i.ServiceId).ToList();
@@ -418,6 +437,7 @@ public class OrdersController(AppDbContext db, IWebHostEnvironment env, Notifier
         if (Schedule.CheckPickup(r.PickupAt, DateTime.Now) is { } pickupError) return Fail(pickupError);
         var delivery = r.DeliveryAt ?? o.DeliveryAt.Add(r.PickupAt - o.PickupAt);
         if (await CheckHours(r.PickupAt) is { } e1) return Fail(e1);
+        if (await CheckCapacity(r.PickupAt, o.Id) is { } capacityError) return Fail(capacityError);
         if (Schedule.CheckDelivery(r.PickupAt, delivery, await ProcessingHours(o)) is { } deliveryError) return Fail(deliveryError);
         if (await CheckHours(delivery) is { } e2) return Fail(r.DeliveryAt is null ? $"Giờ giao dời theo sẽ là {delivery:HH:mm dd/MM}, ngoài giờ tiệm. Hãy chọn giờ giao khác." : e2);
         ApplyRowVersion(o);

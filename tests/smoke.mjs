@@ -317,5 +317,27 @@ await call('POST', '/api/auth/login', { body: { email, password: 'Test@456' }, e
 const tip = await call('POST', '/api/suggest', { body: { itemType: 'giày', material: 'da' } })
 assert.ok(services.find((s) => s.id === tip.suggestions[0].serviceId).tags.includes('da'))
 
+// Công suất lấy đồ: khung đầy thì từ chối và gợi ý khung trống; bàn giao ca trả chuyến về hàng chờ
+{
+  const cus = await login('khach@giatui.vn', 'Khach@123') // phiên khách test ở trên đã bị thu hồi khi đổi mật khẩu
+  const cfg = await call('GET', '/api/settings')
+  await call('PUT', '/api/settings', { token: admin, body: { ...cfg, maxPickupsPerHour: 1 } })
+  try {
+    const first = await call('POST', '/api/orders', { token: cus, body: order({ pickupAt: at(6, 7), deliveryAt: at(8, 9) }) })
+    const full = await call('POST', '/api/orders', { token: cus, body: order({ pickupAt: at(6, 7), deliveryAt: at(8, 9) }), expect: 400 })
+    assert.match(full.message, /kín lịch/)
+    await call('POST', `/api/orders/${first.id}/assign`, { token: staff })
+    const shift = await call('GET', '/api/shift', { token: staff })
+    assert.ok(shift.open.some((x) => x.id === first.id))
+    const handed = await call('POST', '/api/shift/handover', { token: staff, body: { note: 'ca sáng' } })
+    assert.ok(handed.codes.includes(first.code))
+    assert.equal((await call('GET', `/api/orders/${first.id}`, { token: admin })).assignedStaffName, '')
+    await call('GET', '/api/shift', { token: cus, expect: 403 })
+    await call('POST', `/api/orders/${first.id}/cancel`, { token: cus, body: { reason: 'smoke' } })
+  } finally {
+    await call('PUT', '/api/settings', { token: admin, body: { ...cfg, maxPickupsPerHour: 0 } })
+  }
+}
+
 await call('GET', '/api/khong-co', { expect: 404 })
 console.log(`OK - tất cả kiểm tra đạt (gợi ý dùng nguồn: ${tip.source})`)
