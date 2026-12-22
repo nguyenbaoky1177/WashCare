@@ -146,6 +146,23 @@ section[id] { scroll-margin-top: 90px; }
 @container (min-width: 561px) and (max-width: 920px) {
   .table-stack.wide tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Danh sách đơn trên điện thoại: thẻ gọn (mã + trạng thái, khách + tiền, dịch vụ, lịch hẹn + nút) thay cho từng dòng nhãn. */
+@container (max-width: 560px) {
+  .table-stack.wide.orders-table tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "code total" "cust cust" "svc svc" "time time" "status act"; row-gap: .15rem; padding: .85rem 0; }
+  .table-stack.wide.orders-table td { padding: .15rem 1rem !important; text-align: left !important; justify-content: flex-start; }
+  .table-stack.wide.orders-table td[data-label]::before { content: none; }
+  .table-stack.wide.orders-table td:nth-child(1) { grid-area: code; }
+  .table-stack.wide.orders-table td:nth-child(2) { grid-area: cust; }
+  .table-stack.wide.orders-table td:nth-child(3) { grid-area: svc; color: var(--muted); }
+  .table-stack.wide.orders-table td:nth-child(4) { grid-area: time; }
+  .table-stack.wide.orders-table td:nth-child(4) > div { display: flex; flex-wrap: wrap; column-gap: .9rem; }
+  .table-stack.wide.orders-table td:nth-child(5) { grid-area: total; justify-content: flex-end; }
+  .table-stack.wide.orders-table td:nth-child(6) { grid-area: status; padding-top: .45rem !important; }
+  .table-stack.wide.orders-table td:nth-child(6) > div { flex: 1; align-items: center !important; flex-direction: row !important; flex-wrap: wrap; }
+  .table-stack.wide.orders-table td:nth-child(7) { grid-area: act; justify-content: flex-end; align-self: end; }
+  .table-stack.wide.orders-table td:nth-child(2) .fw-semibold, .table-stack.wide.orders-table td:nth-child(2) .small { display: inline; }
+  .table-stack.wide.orders-table td:nth-child(2) .small::before { content: " · "; }
+}
 
 .empty { text-align: center; padding: 3.5rem 1.5rem; }
 .empty .icon-tile { width: 76px; height: 76px; border-radius: 24px; font-size: 2.1rem; margin-bottom: 1rem; }

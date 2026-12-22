@@ -47,7 +47,7 @@ function StaffTable({ orders }) {
   return (
     <div className="card overflow-hidden">
       <div className="table-responsive">
-        <table className="table table-hover table-stack wide align-middle mb-0">
+        <table className="table table-hover table-stack wide orders-table align-middle mb-0">
           <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Dịch vụ</th><th>Lịch hẹn</th><th className="text-end">Tổng tiền</th><th>Trạng thái</th><th><span className="visually-hidden">Thao tác</span></th></tr></thead>
           <tbody>
             {orders.map((o) => (
