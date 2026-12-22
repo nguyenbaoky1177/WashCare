@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { localInput, money, STATUS } from '../format.js'
-import { CardTitle, Loading, PageHead, StatusBadge, useFetch } from '../ui.jsx'
+import { CardTitle, Loading, PageHead, StatusBadge } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const day = (offset) => { const d = new Date(); d.setDate(d.getDate() - offset); return localInput(d).slice(0, 10) }
 const shortDate = (s) => s.split('-').reverse().slice(0, 2).join('/')

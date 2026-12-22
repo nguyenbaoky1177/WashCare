@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
 import { api, uploadImage } from '../api.js'
-import { useApp } from '../context.jsx'
+import { useApp } from '../app-context.js'
 import { money } from '../format.js'
-import { CardTitle, Field, Form, Loading, Modal, PageHead, ServiceImage, useFetch } from '../ui.jsx'
+import { CardTitle, Field, Form, Loading, Modal, PageHead, ServiceImage } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const EMPTY = { name: '', category: '', description: '', unit: 'kg', price: 20000, estimatedHours: 24, tags: '', icon: '🧺', imageUrl: '', isActive: true }
 

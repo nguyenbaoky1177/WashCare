@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
-import { useApp } from '../context.jsx'
+import { useApp } from '../app-context.js'
 import { dateTime, money } from '../format.js'
-import { Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge, useFetch } from '../ui.jsx'
+import { Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const PAGE_SIZE = 60
 
@@ -280,7 +281,8 @@ export default function Trips() {
   const shown = more.key === filterKey ? more.count : PAGE_SIZE
 
   const canBatch = (o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done' || o.status === 'Delivering')
-  const eligibleBatch = filtered.filter(canBatch)
+  // Chỉ gom các thẻ đang hiện: không xác nhận hàng loạt những đơn nhân viên chưa nhìn thấy.
+  const eligibleBatch = filtered.slice(0, shown).filter(canBatch)
   // Đơn đã chọn vẫn nằm trong chuyến khi nhân viên đổi ô tìm kiếm/khu vực để chọn thêm đơn khác.
   const batchList = tabOrders.filter((o) => canBatch(o) && selected.includes(o.id))
   const batchActionable = batchList.filter((o) => (tab === 'pickup' ? o.status === 'Pending' : o.status === 'Done'))

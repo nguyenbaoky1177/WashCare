@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dateTime, money, STATUS } from '../../format.js'
-import { CardTitle, useFetch } from '../../ui.jsx'
+import { CardTitle } from '../../ui.jsx'
+import { useFetch } from '../../useFetch.js'
 
 const COMPLAINT_TYPES = ['Trả thiếu đồ', 'Hư hại / Đứt nút / Rách', 'Ủi hỏng / Phai màu', 'Chưa sạch như yêu cầu', 'Khác']
 

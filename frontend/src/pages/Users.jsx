@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
 import { api } from '../api.js'
-import { useApp } from '../context.jsx'
+import { useApp } from '../app-context.js'
 import { ROLE } from '../format.js'
-import { Avatar, Empty, Field, Form, Loading, Modal, PageHead, useFetch } from '../ui.jsx'
+import { Avatar, Empty, Field, Form, Loading, Modal, PageHead } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const EMPTY = { fullName: '', email: '', phone: '', address: '', password: '', role: 'Staff' }
 const ROLE_PILL = { Admin: 'pill-dark', Staff: 'pill-primary', Customer: '' }

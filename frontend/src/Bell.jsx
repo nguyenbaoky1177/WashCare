@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from './api.js'
-import { useApp } from './context.jsx'
+import { useApp } from './app-context.js'
 import { dateTime } from './format.js'
 import { on } from './realtime.js'
 

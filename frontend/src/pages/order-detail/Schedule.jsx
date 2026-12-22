@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateTime, localInput } from '../../format.js'
-import { useFetch } from '../../ui.jsx'
+import { useFetch } from '../../useFetch.js'
 
 export function DeliveryTime({ order, busy, act }) {
   const [value, setValue] = useState(null)
@@ -25,8 +25,10 @@ export function DeliveryTime({ order, busy, act }) {
 
 export function PickupTime({ order, busy, act }) {
   const [value, setValue] = useState(null)
+  const [min, setMin] = useState('')
+  const open = () => { setMin(localInput(new Date(Date.now() + 3600000))); setValue(localInput(new Date(order.pickupAt))) }
   if (value === null) {
-    return <>{dateTime(order.pickupAt)}{order.status === 'Pending' && <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={() => setValue(localInput(new Date(order.pickupAt)))}>Đổi giờ lấy</button>}</>
+    return <>{dateTime(order.pickupAt)}{order.status === 'Pending' && <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={open}>Đổi giờ lấy</button>}</>
   }
   const save = async (e) => {
     e.preventDefault()
@@ -35,7 +37,7 @@ export function PickupTime({ order, busy, act }) {
   return (
     <form className="mt-1" onSubmit={save}>
       <div className="d-flex gap-2">
-        <input type="datetime-local" className="form-control form-control-sm" aria-label="Giờ lấy đồ mới" required min={localInput(new Date(Date.now() + 3600000))} value={value} onChange={(e) => setValue(e.target.value)} />
+        <input type="datetime-local" className="form-control form-control-sm" aria-label="Giờ lấy đồ mới" required min={min} value={value} onChange={(e) => setValue(e.target.value)} />
         <button className="btn btn-primary btn-sm" disabled={busy}>Lưu</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setValue(null)}>Hủy</button>
       </div>
@@ -65,9 +67,8 @@ export function AssignStaff({ order, busy, act }) {
 export function ReturnTime({ order, busy, act }) {
   const [value, setValue] = useState(null)
   const canChange = order.status === 'Returning'
-  const base = order.returnAt || new Date(Date.now() + 60 * 60000).toISOString()
   if (value === null) {
-    return <>{order.returnAt ? dateTime(order.returnAt) : 'Chưa hẹn giờ'}{canChange && <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={() => setValue(localInput(new Date(base)))}>Đổi giờ trả</button>}</>
+    return <>{order.returnAt ? dateTime(order.returnAt) : 'Chưa hẹn giờ'}{canChange && <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline" onClick={() => setValue(localInput(new Date(order.returnAt || Date.now() + 60 * 60000)))}>Đổi giờ trả</button>}</>
   }
   const save = async (e) => {
     e.preventDefault()

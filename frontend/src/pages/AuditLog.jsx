@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dateTime } from '../format.js'
-import { Empty, Loading, PageHead, useFetch } from '../ui.jsx'
+import { Empty, Loading, PageHead } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const ACTIONS = {
   'user.create': 'Tạo tài khoản', 'user.update': 'Sửa tài khoản', 'service.create': 'Thêm dịch vụ', 'service.update': 'Sửa dịch vụ / giá',

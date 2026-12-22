@@ -152,6 +152,11 @@ test('CAT-TRIPS-CARD: nhận/bỏ nhận chuyến, liên kết gọi/chỉ đư�
   await expect(page.locator('.card.h-100')).toHaveCount(60) // DB thử có hàng nghìn đơn mở: chỉ dựng 60 thẻ đầu
   await page.getByRole('button', { name: /^Xem thêm 60 chuyến/ }).click()
   await expect(page.locator('.card.h-100')).toHaveCount(120)
+  // Gom tuyến chỉ chọn các thẻ đang hiện, không chọn hàng nghìn đơn bị ẩn.
+  await page.getByRole('button', { name: 'Gom tuyến' }).click()
+  await expect(page.getByText('Chuyến gom tuyến: 120 đơn')).toBeVisible()
+  await page.getByRole('button', { name: 'Bỏ chọn' }).click()
+  // Tìm kiếm chạy trên toàn bộ đơn: đơn vừa tạo (giờ lấy xa nhất) nằm ngoài 120 thẻ đầu vẫn tìm ra.
   await page.getByLabel('Tìm đơn giao nhận').fill(order.code)
   const card = page.locator('.card.h-100', { has: page.getByRole('link', { name: order.code }) })
   await expect(card).toBeVisible()

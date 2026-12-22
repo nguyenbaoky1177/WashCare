@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { useApp } from './context.jsx'
+import { useApp } from './app-context.js'
 import Bell from './Bell.jsx'
 import { ROLE } from './format.js'
 import { Login, Profile, Register } from './pages/Account.jsx'
@@ -13,7 +13,10 @@ import Orders from './pages/Orders.jsx'
 import Services from './pages/Services.jsx'
 import Trips from './pages/Trips.jsx'
 import Users from './pages/Users.jsx'
-import { Avatar, Empty, useFetch } from './ui.jsx'
+
+const YEAR = new Date().getFullYear()
+import { Avatar, Empty } from './ui.jsx'
+import { useFetch } from './useFetch.js'
 
 function Guard({ roles, fallback = '/', children }) {
   const { user } = useApp()
@@ -154,7 +157,7 @@ function Footer({ name, shop }) {
             <p className="mb-0"><i className="bi bi-clock me-2" />{shop?.openHour ?? 7}:00 – {shop?.closeHour ?? 21}:00<br />Tất cả các ngày</p>
           </div>
         </div>
-        <div className="border-top border-secondary border-opacity-25 mt-4 pt-3">© {new Date().getFullYear()} {name}</div>
+        <div className="border-top border-secondary border-opacity-25 mt-4 pt-3">© {YEAR} {name}</div>
       </div>
     </footer>
   )

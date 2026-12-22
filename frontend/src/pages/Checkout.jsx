@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
-import { useApp } from '../context.jsx'
+import { useApp } from '../app-context.js'
 import { dateTime, localInput, METHOD, money, quantityStep } from '../format.js'
-import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage, useFetch } from '../ui.jsx'
+import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage } from '../ui.jsx'
+import { useFetch } from '../useFetch.js'
 
 const BAGS = [[3, 'Túi nhỏ', 'khoảng 12 áo thun'], [5, 'Túi vừa', 'đồ một người mỗi tuần'], [8, 'Túi lớn', 'đồ cả gia đình']]
 const METHODS = [['Cash', 'cash-coin', 'Tiền mặt', 'Trả khi nhận lại đồ sạch'], ['Transfer', 'qr-code', 'Chuyển khoản', 'Quét QR sau khi bạn đồng ý báo giá']]
@@ -48,6 +49,8 @@ export default function Checkout() {
   })
   const bind = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
   const [defaultPickup] = useState(form.pickupAt)
+  // Mốc 'bây giờ' lấy một lần khi mở trang để giờ tối thiểu không nhảy theo mỗi lần render.
+  const [openedAt] = useState(() => Date.now())
   const [review, setReview] = useState(false)
   // Có địa chỉ mặc định trong sổ thì điền sẵn (một lần, không ghi đè khi khách đã sửa).
   const prefilled = useRef(false)
@@ -57,7 +60,7 @@ export default function Checkout() {
     prefilled.current = true
     setForm((f) => (f.address && f.address !== user.address ? f : { ...f, contactName: def.recipientName, phone: def.phone, address: def.fullAddress }))
   }, [book, user.address])
-  const idemKey = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+  const [idemKey] = useState(() => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`))
 
   useEffect(() => {
     if (!services) return
@@ -84,7 +87,7 @@ export default function Checkout() {
   const pickupAt = form.pickupAt === defaultPickup ? localInput(inOpenHours(new Date(defaultPickup), shop.openHour, shop.closeHour, shop.closedDates)) : form.pickupAt
   const typed = new Date(pickupAt)
   // Đang gõ dở có thể ra ngày không hợp lệ (VD năm 20261).
-  const pickup = typed.getFullYear() < 9999 ? typed : new Date()
+  const pickup = typed.getFullYear() < 9999 ? typed : new Date(openedAt)
   const earliest = localInput(inOpenHours(new Date(pickup.getTime() + hours * 3600000), shop.openHour, shop.closeHour, shop.closedDates))
   // Tự đề xuất giờ giao sớm nhất, người dùng có thể chọn muộn hơn.
   const delivery = form.deliveryAt > earliest ? form.deliveryAt : earliest
@@ -92,7 +95,7 @@ export default function Checkout() {
   const submit = async () => {
     const order = await api('/orders', {
       method: 'POST',
-      headers: { 'Idempotency-Key': idemKey.current },
+      headers: { 'Idempotency-Key': idemKey },
       body: { ...form, pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
     })
     setCart({})
@@ -151,7 +154,7 @@ export default function Checkout() {
                   <label className="form-check-label small" htmlFor="save-addr">Lưu địa chỉ này vào sổ để lần sau chọn nhanh</label>
                 </div>
               )}
-              <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(Date.now() + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} value={pickupAt} />
+              <Field className="col-md-6" label="Giờ thu gom" form="order" type="datetime-local" required min={localInput(new Date(openedAt + 3600000))} max="9998-12-31T23:59" {...bind('pickupAt')} value={pickupAt} />
               <Field className="col-md-6" label="Giờ giao trả" form="order" type="datetime-local" required min={earliest} max="9998-12-31T23:59" {...bind('deliveryAt')} value={delivery} />
               <p className="col-12 small text-secondary mb-0"><i className="bi bi-info-circle me-1" aria-hidden="true" />Tiệm nhận/giao từ {shop.openHour}:00 đến {shop.closeHour}:00{shop.closedDates ? ` (nghỉ ngày ${shop.closedDates.split(',').map((d) => d.split('-').reverse().join('/')).join(', ')})` : ''}. Dịch vụ đã chọn cần ít nhất {hours} giờ.</p>
               <Field className="col-12" label="Ghi chú" as="textarea" form="order" rows={2} maxLength={500} placeholder="Vết bẩn cần lưu ý, cách liên hệ..." {...bind('note')} />

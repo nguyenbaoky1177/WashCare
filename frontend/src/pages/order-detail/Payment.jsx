@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dateTime, ENDED, METHOD, money } from '../../format.js'
-import { CardTitle, PaymentBadge, useFetch } from '../../ui.jsx'
+import { CardTitle, PaymentBadge } from '../../ui.jsx'
+import { useFetch } from '../../useFetch.js'
 
 function TransferInfo({ order }) {
   const { data: shop } = useFetch('/settings')

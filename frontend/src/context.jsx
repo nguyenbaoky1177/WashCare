@@ -1,9 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, getToken } from './api.js'
 import { connect, disconnect } from './realtime.js'
 
-const Ctx = createContext(null)
-export const useApp = () => useContext(Ctx)
+import { Ctx } from './app-context.js'
 
 function useStored(key, initial) {
   const [value, setValue] = useState(() => {
