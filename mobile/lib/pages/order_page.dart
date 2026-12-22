@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -39,7 +40,8 @@ class _OrderPageState extends State<OrderPage> {
   // Khách chọn giờ giao muộn hơn mốc sớm nhất; null = giao sớm nhất có thể.
   DateTime? _deliveryChoice;
   // Giữ nguyên khi bấm lại sau lỗi mạng để máy chủ không tạo đơn trùng.
-  final String _idemKey =
+  // Được thay bằng khóa đã lưu nếu lần trước (kể cả trước khi tắt app) gửi cùng nội dung mà chưa rõ kết quả.
+  String _idemKey =
       'mob-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
   String _paymentMethod = 'cod'; // 'cod' | 'vietqr'
   bool _loading = true;
@@ -218,7 +220,14 @@ class _OrderPageState extends State<OrderPage> {
     }
 
     setState(() => _submitting = true);
+    final items = _pickedServices
+        .map((s) => {'serviceId': s.id, 'quantity': _quantities[s.id]})
+        .toList();
     try {
+      _idemKey = await OrderService.claimOrderKey(
+        jsonEncode([items, _pickupTime.toIso8601String(), _addressCtrl.text.trim()]),
+        _idemKey,
+      );
       final (orderId, _) = await OrderService.createOrder(
         customerName: _nameCtrl.text.trim(),
         phone: _phoneCtrl.text.trim(),
@@ -226,12 +235,11 @@ class _OrderPageState extends State<OrderPage> {
         pickupTime: _pickupTime,
         deliveryTime: _deliveryTime,
         note: _noteCtrl.text.trim(),
-        items: _pickedServices
-            .map((s) => {'serviceId': s.id, 'quantity': _quantities[s.id]})
-            .toList(),
+        items: items,
         paymentMethod: _paymentMethod,
         idempotencyKey: _idemKey,
       );
+      await OrderService.clearOrderKey();
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       final code = 'GU${orderId.toString().padLeft(5, '0')}';
@@ -243,6 +251,8 @@ class _OrderPageState extends State<OrderPage> {
       );
       Navigator.pop(context, true);
     } on ApiException catch (e) {
+      // 4xx: máy chủ đã từ chối nên đơn chắc chắn chưa tạo. 0/5xx/timeout: chưa rõ, giữ khóa để gửi lại không trùng.
+      if (e.statusCode >= 400 && e.statusCode < 500 && e.statusCode != 408) await OrderService.clearOrderKey();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: Colors.red),

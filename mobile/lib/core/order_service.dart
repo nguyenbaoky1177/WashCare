@@ -1,7 +1,36 @@
+import 'dart:convert';
+
 import '../models/order_model.dart';
+import 'account_storage.dart';
 import 'api_client.dart';
 
 class OrderService {
+  static const _pendingName = 'pending_order';
+
+  /// Khóa Idempotency-Key của lần đặt đơn chưa chắc chắn (mất mạng, tắt app) nếu nội dung [fp] trùng và còn trong 24 giờ.
+  static String? reusablePendingKey(String? saved, String fp, DateTime now) {
+    if (saved == null || saved.isEmpty) return null;
+    try {
+      final m = jsonDecode(saved) as Map<String, dynamic>;
+      final at = DateTime.parse(m['at'] as String);
+      if (m['fp'] == fp && now.difference(at) < const Duration(hours: 24)) return m['key'] as String;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Trả khóa dùng cho lần gửi này: dùng lại khóa đã lưu nếu cùng nội dung, nếu không thì lưu [fresh].
+  static Future<String> claimOrderKey(String fp, String fresh) async {
+    final st = AccountStorage.current;
+    if (st == null) return fresh;
+    final reused = reusablePendingKey(await st.readString(_pendingName), fp, DateTime.now());
+    if (reused != null) return reused;
+    await st.writeString(_pendingName, jsonEncode({'key': fresh, 'fp': fp, 'at': DateTime.now().toIso8601String()}));
+    return fresh;
+  }
+
+  /// Đơn đã tạo hoặc máy chủ đã từ chối rõ ràng: không cần giữ khóa nữa.
+  static Future<void> clearOrderKey() async => AccountStorage.current?.writeString(_pendingName, '');
+
   /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa của tiệm (cùng quy tắc với Web).
   static DateTime inOpenHours(DateTime dt, {int open = 7, int close = 21}) {
     var d = dt;

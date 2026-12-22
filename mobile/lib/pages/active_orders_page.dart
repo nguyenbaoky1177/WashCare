@@ -66,6 +66,9 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
     super.dispose();
   }
 
+  // Danh sách tải thành công gần nhất: giữ hiển thị khi lần tải sau lỗi mạng (R2-10).
+  List<OrderModel> _lastOrders = const [];
+
   Future<List<OrderModel>> _loadOrders() async {
     if (!ApiClient.instance.isLoggedIn) return [];
     final results = await Future.wait([
@@ -75,7 +78,7 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
     if (mounted) {
       _reviews = results[1] as Map<int, ReviewModel>;
     }
-    return results[0] as List<OrderModel>;
+    return _lastOrders = results[0] as List<OrderModel>;
   }
 
   Future<void> _refreshOrders() async {
@@ -167,7 +170,7 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
         body: FutureBuilder<List<OrderModel>>(
           future: _ordersFuture,
           builder: (context, snap) {
-            final all = snap.data ?? [];
+            final all = snap.data ?? _lastOrders;
             final filtered = _applyFilter(all);
             final activeCount = all.where((o) => o.isActive).length;
             final quotedCount = all.where((o) => o.isQuoted).length;
@@ -199,6 +202,22 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
                       ),
                     ),
                   ),
+                  if (snap.hasError && all.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Material(
+                          color: Colors.orange.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.wifi_off_rounded, color: Colors.orange),
+                            title: const Text('Chưa cập nhật được, đang hiện dữ liệu lần trước'),
+                            trailing: TextButton(onPressed: _refreshOrders, child: const Text('Thử lại')),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (snap.connectionState == ConnectionState.waiting &&
                       all.isEmpty)
                     const SliverToBoxAdapter(
