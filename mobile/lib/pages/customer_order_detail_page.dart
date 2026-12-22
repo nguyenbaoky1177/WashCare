@@ -479,7 +479,12 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                             Text(
                               _order.formattedTotalPrice,
                               style: TextStyle(
-                                color: context.headingColor,
+                                color: _order.isNoCharge
+                                    ? context.mutedColor
+                                    : context.headingColor,
+                                decoration: _order.isNoCharge
+                                    ? TextDecoration.lineThrough
+                                    : null,
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.6,

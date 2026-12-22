@@ -218,7 +218,12 @@ class _OrderRow extends StatelessWidget {
               order.formattedTotalPrice,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: context.detailColor,
+                color: order.isNoCharge
+                    ? context.mutedColor
+                    : context.detailColor,
+                decoration: order.isNoCharge
+                    ? TextDecoration.lineThrough
+                    : null,
               ),
             ),
             Icon(Icons.chevron_right_rounded, color: context.mutedColor),

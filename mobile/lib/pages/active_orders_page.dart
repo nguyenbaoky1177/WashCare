@@ -508,11 +508,24 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
                 const Spacer(),
                 Text(
                   order.formattedTotalPrice,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                    color: primaryBlue,
-                  ),
+                  style: order.isNoCharge
+                      ? TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: context.mutedColor,
+                          decoration: TextDecoration.lineThrough,
+                        )
+                      : const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: primaryBlue,
+                        ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: context.mutedColor,
                 ),
               ],
             ),
@@ -559,82 +572,66 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
               const SizedBox(height: 12),
               WashCareMiniTimeline(order: order),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (order.isQuoted)
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: amberAccent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Xem & xác nhận báo giá →',
-                        style: TextStyle(
-                          color: amberInk,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
+            // Cả thẻ đã mở chi tiết; hàng nút chỉ hiện khi có việc khác để làm.
+            if (order.isQuoted || order.canCancel || order.isCompleted) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (order.isQuoted)
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: amberAccent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Xem & xác nhận báo giá →',
+                          style: TextStyle(
+                            color: amberInk,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                else ...[
-                  if (order.canCancel)
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Color(0xFFFCA5A5)),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
+                    )
+                  else ...[
+                    if (order.canCancel)
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                         ),
+                        onPressed: _cancelling.contains(order.id)
+                            ? null
+                            : () => _cancelOrder(order),
+                        child: const Text('Hủy đơn'),
                       ),
-                      onPressed: _cancelling.contains(order.id)
-                          ? null
-                          : () => _cancelOrder(order),
-                      child: const Text('Hủy đơn'),
-                    ),
-                  if (order.isCompleted)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
+                    if (order.isCompleted)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                         ),
+                        onPressed: () => _openReview(order),
+                        icon: Icon(
+                          reviewed ? Icons.star_rounded : Icons.star_outline,
+                          size: 16,
+                          color: amberAccent,
+                        ),
+                        label: Text(reviewed ? 'Xem đánh giá' : 'Đánh giá'),
                       ),
-                      onPressed: () => _openReview(order),
-                      icon: Icon(
-                        reviewed ? Icons.star_rounded : Icons.star_outline,
-                        size: 16,
-                        color: amberAccent,
-                      ),
-                      label: Text(reviewed ? 'Xem đánh giá' : 'Đánh giá'),
-                    ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: paleBlue,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      'Chi tiết →',
-                      style: TextStyle(
-                        color: brandDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
+            ],
           ],
         ),
       ),
