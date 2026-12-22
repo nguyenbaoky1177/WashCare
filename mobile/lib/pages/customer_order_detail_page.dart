@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/realtime_service.dart';
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
 import '../core/design_tokens.dart';
@@ -12,6 +13,7 @@ import '../core/review_service.dart';
 import '../core/settings_service.dart';
 import '../core/vietqr_helper.dart';
 import '../models/models.dart';
+import '../widgets/shop_time_picker.dart';
 import '../widgets/order_review_dialog.dart';
 import '../widgets/order_status_badge.dart';
 import '../widgets/washcare_illustrations.dart';
@@ -53,14 +55,16 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
     SettingsService.getSettings().then((s) {
       if (mounted) setState(() => _shop = s);
     });
-    _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) _reloadOrder();
+    RealtimeService.orderTick.addListener(_reloadOrder);
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && !RealtimeService.connected) _reloadOrder();
     });
     _loadReview();
   }
 
   @override
   void dispose() {
+    RealtimeService.orderTick.removeListener(_reloadOrder);
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -188,6 +192,29 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Hủy đơn thất bại: $e')),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Đổi giờ lấy đồ (chỉ khi đơn còn chờ lấy). Máy chủ kiểm tra giờ mở cửa, dời giờ giao và báo cho tiệm.
+  Future<void> _reschedulePickup() async {
+    final current = _order.pickupTime ?? DateTime.now();
+    final picked = await pickShopDateTime(
+      context,
+      shop: _shop,
+      initial: current,
+      first: DateTime.now().add(const Duration(hours: 1)),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await OrderService.reschedulePickup(_order.id, picked);
+      if (!mounted) return;
+      setState(() => _order = updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã đổi giờ lấy đồ. Tiệm đã được thông báo.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -994,6 +1021,15 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
             row(Icons.local_shipping_outlined, 'Dự kiến giao trả', _order.formattedDeliveryTime),
           if (_order.note?.isNotEmpty ?? false)
             row(Icons.note_outlined, 'Ghi chú', _order.note!),
+          if (_order.isPending)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _busy ? null : _reschedulePickup,
+                icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                label: const Text('Đổi giờ lấy đồ'),
+              ),
+            ),
         ],
       ),
     );

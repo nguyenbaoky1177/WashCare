@@ -33,6 +33,16 @@ class AddressModel {
     );
   }
 
+  /// Địa chỉ trả về từ API /addresses (camelCase).
+  factory AddressModel.fromApi(Map<String, dynamic> json) => AddressModel(
+        id: json['id']?.toString() ?? '',
+        label: json['label']?.toString() ?? '',
+        recipientName: json['recipientName']?.toString() ?? '',
+        phoneNumber: json['phone']?.toString() ?? '',
+        fullAddress: json['fullAddress']?.toString() ?? '',
+        isDefault: json['isDefault'] == true,
+      );
+
   factory AddressModel.fromJson(Map<String, dynamic> json) {
     return AddressModel(
       id: json['id']?.toString() ?? '',

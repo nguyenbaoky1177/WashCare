@@ -13,6 +13,15 @@ class ShopSettingsModel {
   final int loyaltyEveryOrders;
   final double loyaltyDiscountAmount;
   final String compensationPolicy;
+  /// Giờ mở / đóng cửa (tiệm nhận và giao đồ trong khung này), admin cấu hình trên Web.
+  final int openHour;
+  final int closeHour;
+
+  String get hoursLabel => '$openHour:00 – $closeHour:00';
+
+  /// Thời điểm nằm trong giờ mở cửa (đóng cửa đúng giờ tròn vẫn hợp lệ, cùng quy tắc với backend).
+  bool inHours(DateTime t) =>
+      t.hour >= openHour && (t.hour < closeHour || (t.hour == closeHour && t.minute == 0));
 
   const ShopSettingsModel({
     this.shopName = 'WashCare',
@@ -27,6 +36,8 @@ class ShopSettingsModel {
     this.loyaltyEveryOrders = 10,
     this.loyaltyDiscountAmount = 15000,
     this.compensationPolicy = '',
+    this.openHour = 7,
+    this.closeHour = 21,
   });
 
   factory ShopSettingsModel.fromJson(Map<String, dynamic> j) {
@@ -46,6 +57,8 @@ class ShopSettingsModel {
           double.tryParse(j['loyaltyDiscountAmount']?.toString() ?? '') ??
           15000,
       compensationPolicy: (j['compensationPolicy'] ?? '').toString(),
+      openHour: (j['openHour'] as num?)?.toInt() ?? 7,
+      closeHour: (j['closeHour'] as num?)?.toInt() ?? 21,
     );
   }
 }

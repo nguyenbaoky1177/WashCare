@@ -9,6 +9,8 @@ class NotificationModel {
   final int? orderId;
   final DateTime createdAt;
   final bool isRead;
+  /// Action: cần khách làm gì đó (VD xác nhận giá); Important; Info.
+  final String priority;
 
   const NotificationModel({
     required this.id,
@@ -18,7 +20,22 @@ class NotificationModel {
     this.orderId,
     required this.createdAt,
     this.isRead = false,
+    this.priority = 'Info',
   });
+
+  /// Thông báo từ API /notifications.
+  factory NotificationModel.fromApi(Map<String, dynamic> json) => NotificationModel(
+        id: json['id']?.toString() ?? '',
+        title: json['title']?.toString() ?? '',
+        message: json['body']?.toString() ?? '',
+        type: (json['type']?.toString() ?? '').startsWith('order') || json['type'] == 'reminder' ? 'order_update' : 'system',
+        orderId: (json['orderId'] as num?)?.toInt(),
+        createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+        isRead: json['read'] == true,
+        priority: json['priority']?.toString() ?? 'Info',
+      );
+
+  bool get needsAction => priority == 'Action';
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
     return NotificationModel(
@@ -87,6 +104,7 @@ class NotificationModel {
   }
 
   IconData get iconData {
+    if (needsAction) return Icons.error_outline_rounded;
     switch (type) {
       case 'order_update':
         return Icons.local_laundry_service_outlined;
@@ -99,6 +117,7 @@ class NotificationModel {
   }
 
   Color get typeColor {
+    if (needsAction) return const Color(0xFF94590A);
     switch (type) {
       case 'order_update':
         return primaryBlue;

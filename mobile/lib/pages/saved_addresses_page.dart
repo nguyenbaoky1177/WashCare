@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/api_client.dart';
+
 import '../core/address_service.dart';
 import '../core/app_colors.dart';
 import '../core/app_settings.dart';
@@ -212,7 +214,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                   setModalState(() => saving = false);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(AppSettings.text(context, 'Không lưu được địa chỉ. Vui lòng thử lại.', 'Could not save the address. Please try again.')),
+                                      content: Text(error is ApiException ? error.message : AppSettings.text(context, 'Không lưu được địa chỉ. Vui lòng thử lại.', 'Could not save the address. Please try again.')),
                                     ),
                                   );
                                 }
@@ -270,7 +272,12 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
     );
 
     if (confirm == true) {
-      await AddressService.deleteAddress(address.id);
+      try {
+        await AddressService.deleteAddress(address.id);
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
       _loadAddresses();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -432,7 +439,11 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                                 if (val == 'edit') {
                                   _openAddressForm(item);
                                 } else if (val == 'default') {
-                                  await AddressService.setDefaultAddress(item.id);
+                                  try {
+                                    await AddressService.setDefaultAddress(item.id);
+                                  } on ApiException catch (e) {
+                                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+                                  }
                                   _loadAddresses();
                                 } else if (val == 'delete') {
                                   _deleteAddress(item);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/realtime_service.dart';
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
 import '../core/app_settings.dart';
@@ -34,7 +35,6 @@ class _HomePageState extends State<HomePage> {
   late Future<List<OrderModel>> _activeOrdersFuture;
   ShopSettingsModel _shop = const ShopSettingsModel();
   LoyaltyModel? _loyalty;
-  int _unreadNotifCount = 0;
   String _selectedCategory = '';
   final _searchCtrl = TextEditingController();
 
@@ -45,6 +45,11 @@ class _HomePageState extends State<HomePage> {
     _servicesFuture = ServiceCache.getServices();
     _activeOrdersFuture = _loadActiveOrders();
     _loadMeta();
+    RealtimeService.orderTick.addListener(_onTick);
+  }
+
+  void _onTick() {
+    if (mounted && widget.isVisible) setState(() { _activeOrdersFuture = _loadActiveOrders(); });
   }
 
   @override
@@ -61,6 +66,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    RealtimeService.orderTick.removeListener(_onTick);
     super.dispose();
   }
 
@@ -68,20 +74,16 @@ class _HomePageState extends State<HomePage> {
     final results = await Future.wait<Object?>([
       SettingsService.getSettings(),
       SettingsService.getLoyalty(),
-      NotificationService.getUnreadCount(),
+      NotificationService.refreshUnread(),
     ]);
     if (!mounted) return;
     setState(() {
       _shop = results[0] as ShopSettingsModel;
       _loyalty = results[1] as LoyaltyModel?;
-      _unreadNotifCount = results[2] as int;
     });
   }
 
-  Future<void> _loadUnreadCount() async {
-    final count = await NotificationService.getUnreadCount();
-    if (mounted) setState(() => _unreadNotifCount = count);
-  }
+  void _loadUnreadCount() => NotificationService.refreshUnread();
 
   Future<List<OrderModel>> _loadActiveOrders() async {
     if (!ApiClient.instance.isLoggedIn) return [];
@@ -471,13 +473,6 @@ class _HomePageState extends State<HomePage> {
                                 ],
                               ),
                             ),
-                            TextButton(
-                              onPressed: _openOrderPage,
-                              child: const Text(
-                                'Đặt ngay →',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -700,26 +695,36 @@ class _HomePageState extends State<HomePage> {
                               color: Colors.white,
                               size: 23,
                             ),
-                            if (_unreadNotifCount > 0)
-                              Positioned(
-                                right: 7,
-                                top: 7,
-                                child: Container(
-                                  width: 9,
-                                  height: 9,
-                                  decoration: const BoxDecoration(
-                                    color: amberAccent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
+                            ValueListenableBuilder<int>(
+                              valueListenable: NotificationService.unread,
+                              builder: (context, unread, _) => unread == 0
+                                  ? const SizedBox.shrink()
+                                  : Positioned(
+                                      right: 3,
+                                      top: 3,
+                                      child: Container(
+                                        constraints: const BoxConstraints(minWidth: 17),
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: amberAccent,
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
+                                        child: Text(
+                                          unread > 99 ? '99+' : '$unread',
+                                          textAlign: TextAlign.center,
+                                          semanticsLabel: '$unread thông báo chưa đọc',
+                                          style: const TextStyle(color: Color(0xFF1F1300), fontSize: 10.5, fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ],
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
                 // Editorial 2-Column Split: Copy on Left, 60fps 3D Washer on Right
                 Row(
@@ -764,36 +769,29 @@ class _HomePageState extends State<HomePage> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Giặt sạch,\nthơm lâu,',
+                          const SizedBox(height: 10),
+                          const Text.rich(
+                            TextSpan(
+                              text: 'Giặt sạch, thơm lâu, ',
+                              children: [TextSpan(text: 'giao tận cửa.', style: TextStyle(color: Color(0xFF7DD3FC)))],
+                            ),
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 27,
+                              fontSize: 21,
                               fontWeight: FontWeight.w800,
-                              height: 1.12,
-                              letterSpacing: -0.7,
-                            ),
-                          ),
-                          const Text(
-                            'giao tận cửa.',
-                            style: TextStyle(
-                              color: Color(0xFF7DD3FC),
-                              fontSize: 27,
-                              fontWeight: FontWeight.w800,
-                              height: 1.12,
-                              letterSpacing: -0.7,
+                              height: 1.2,
+                              letterSpacing: -0.4,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const WashCareAnimatedWasher(size: 132),
+                    const WashCareAnimatedWasher(size: 92),
                   ],
                 ),
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
                 // Primary CTA Row
                 Row(
@@ -881,17 +879,63 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildActiveOrdersSpotlight(List<OrderModel> orders) {
+  Future<void> _openOrder(OrderModel o) async {
+    await Navigator.push(context, washCareRoute(CustomerOrderDetailPage(order: o)));
+    _refresh();
+  }
+
+  /// Đơn cần khách làm gì đó (xác nhận báo giá) luôn đứng đầu; các đơn khác hiện dạng dòng gọn.
+  Widget _buildActiveOrdersSpotlight(List<OrderModel> all) {
+    final orders = [...all.where((o) => o.isQuoted), ...all.where((o) => !o.isQuoted)];
     final primary = orders.first;
-    final extraCount = orders.length - 1;
+    final others = orders.skip(1).take(2).toList();
+    final extraCount = orders.length - 1 - others.length;
+    return Column(
+      children: [
+        _buildSpotlightCard(primary),
+        for (final o in others)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Material(
+              color: o.isQuoted ? const Color(0xFFFFFBEB) : context.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(WashCareTokens.rLg),
+                side: BorderSide(color: o.isQuoted ? const Color(0xFFF59E0B) : context.cardOutline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _openOrder(o),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Text(o.displayCode, style: TextStyle(fontWeight: FontWeight.w800, color: context.headingColor)),
+                      const SizedBox(width: 8),
+                      OrderStatusBadge(order: o, fontSize: 11),
+                      const Spacer(),
+                      Text(o.formattedTotalPrice, style: TextStyle(fontWeight: FontWeight.w700, color: context.detailColor)),
+                      Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (extraCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '+ $extraCount đơn khác trong mục Đơn hàng',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.mutedColor),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSpotlightCard(OrderModel primary) {
     return WashCareScaleTap(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          washCareRoute(CustomerOrderDetailPage(order: primary)),
-        );
-        _refresh();
-      },
+      onTap: () => _openOrder(primary),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -953,19 +997,14 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(fontSize: 12.5, color: context.mutedColor),
             ),
             const SizedBox(height: 14),
-            // Real 7-stage animated visual timeline
-            WashCareMiniTimeline(order: primary),
-            if (extraCount > 0) ...[
-              const SizedBox(height: 10),
+            if (primary.isQuoted) ...[
               Text(
-                '+ $extraCount đơn khác đang được xử lý',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: primaryBlue,
-                ),
+                'Tiệm đã cân đồ và chờ bạn đồng ý giá trước khi giặt.',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.brown.shade700),
               ),
+              const SizedBox(height: 12),
             ],
+            WashCareMiniTimeline(order: primary),
           ],
         ),
       ),
@@ -1466,7 +1505,7 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_shop.shopName} · 7:00 – 21:00',
+                  '${_shop.shopName} · ${_shop.hoursLabel}',
                   style: TextStyle(
                     color: context.headingColor,
                     fontWeight: FontWeight.w700,

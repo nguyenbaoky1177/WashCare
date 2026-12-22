@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Chỉ bản debug/profile được gọi backend HTTP trong mạng nội bộ; bản release bắt buộc HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -1,114 +1,84 @@
 import 'dart:convert';
 
 import 'account_storage.dart';
+import 'api_client.dart';
 import '../models/address_model.dart';
 
+/// Sổ địa chỉ lưu theo tài khoản trên máy chủ (dùng chung với Web).
+/// Lần đầu chạy bản mới, địa chỉ cũ lưu trên máy được chuyển lên tài khoản (máy chủ bỏ qua địa chỉ trùng);
+/// dữ liệu cũ trên máy được giữ nguyên, không xóa.
 class AddressService {
-  static const _storageKey = 'saved_addresses_v1';
+  static const _legacyKey = 'saved_addresses_v1';
+  static const _migratedKey = 'addresses_migrated_v2';
+
+  static List<AddressModel> _parse(dynamic res) => (res as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(AddressModel.fromApi)
+      .toList();
 
   static Future<List<AddressModel>> getAddresses() async {
-    final storage = AccountStorage.current;
-    if (storage == null) return [];
-    final raw = await storage.readString(_storageKey);
-    if (raw != null && raw.isNotEmpty) return _decode(raw);
-    final legacy = await storage.readString('saved_address');
-    if (legacy == null || legacy.trim().isEmpty) return [];
-    return _change(storage, (_) {});
+    await _migrateLocal();
+    return _parse(await ApiClient.instance.get('/addresses'));
   }
 
-  static Future<void> saveAddress(AddressModel address) async {
-    final storage = AccountStorage.current;
-    if (storage == null) return;
-    await _change(storage, (addresses) {
-      final index = addresses.indexWhere((item) => item.id == address.id);
-      final useAsDefault =
-          address.isDefault || (index >= 0 && addresses[index].isDefault);
-      if (useAsDefault) _setDefault(addresses, address.id);
-      final updated = address.copyWith(isDefault: useAsDefault);
-      if (index >= 0) {
-        addresses[index] = updated;
-      } else {
-        addresses.add(updated);
-      }
-    });
-  }
+  static bool _isServerId(String id) => int.tryParse(id) != null && !id.startsWith('addr_');
 
-  static Future<void> deleteAddress(String id) async {
-    final storage = AccountStorage.current;
-    if (storage == null) return;
-    await _change(storage, (addresses) {
-      addresses.removeWhere((address) => address.id == id);
-    });
-  }
+  static Map<String, dynamic> _body(AddressModel a) => {
+        'label': a.label,
+        'recipientName': a.recipientName,
+        'phone': a.phoneNumber,
+        'fullAddress': a.fullAddress,
+        'isDefault': a.isDefault,
+      };
 
-  static Future<void> setDefaultAddress(String id) async {
-    final storage = AccountStorage.current;
-    if (storage == null) return;
-    await _change(storage, (addresses) {
-      if (addresses.any((address) => address.id == id)) {
-        _setDefault(addresses, id);
-      }
-    });
-  }
+  static Future<List<AddressModel>> saveAddress(AddressModel address) async => _parse(
+        _isServerId(address.id)
+            ? await ApiClient.instance.put('/addresses/${address.id}', body: _body(address))
+            : await ApiClient.instance.post('/addresses', body: _body(address)),
+      );
+
+  static Future<List<AddressModel>> deleteAddress(String id) async =>
+      _parse(await ApiClient.instance.delete('/addresses/$id'));
+
+  static Future<List<AddressModel>> setDefaultAddress(String id) async =>
+      _parse(await ApiClient.instance.post('/addresses/$id/default'));
 
   static Future<AddressModel?> getDefaultAddress() async {
     final addresses = await getAddresses();
     if (addresses.isEmpty) return null;
-    return addresses.firstWhere(
-      (address) => address.isDefault,
-      orElse: () => addresses.first,
-    );
+    return addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
   }
 
-  static Future<List<AddressModel>> _change(
-    AccountStorage storage,
-    void Function(List<AddressModel>) update,
-  ) async {
-    final legacy = (await storage.readString('saved_address'))?.trim() ?? '';
-    late List<AddressModel> addresses;
-    await storage.updateString(_storageKey, (raw) {
-      addresses = _decode(raw);
-      if ((raw == null || raw.isEmpty) && legacy.isNotEmpty) {
-        addresses.add(
-          AddressModel(
-            id: 'legacy',
-            label: 'Nhà riêng',
-            recipientName: '',
-            phoneNumber: '',
-            fullAddress: legacy,
-            isDefault: true,
-          ),
-        );
+  /// Chuyển sổ địa chỉ cũ (chỉ lưu trên máy) lên tài khoản, chạy một lần cho mỗi tài khoản.
+  static Future<void> _migrateLocal() async {
+    final storage = AccountStorage.current;
+    final user = ApiClient.instance.currentUser;
+    if (storage == null || user == null || await storage.readString(_migratedKey) == '1') return;
+    final local = <AddressModel>[];
+    final raw = await storage.readString(_legacyKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) local.addAll(decoded.whereType<Map<String, dynamic>>().map(AddressModel.fromJson));
+      } on FormatException {
+        // Dữ liệu hỏng: bỏ qua, không chặn người dùng.
       }
-      update(addresses);
-      if (addresses.isNotEmpty && !addresses.any((item) => item.isDefault)) {
-        _setDefault(addresses, addresses.first.id);
-      }
-      return jsonEncode(addresses.map((item) => item.toJson()).toList());
-    });
-    return addresses;
-  }
-
-  static List<AddressModel> _decode(String? raw) {
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is List) {
-        return decoded
-            .whereType<Map<String, dynamic>>()
-            .map(AddressModel.fromJson)
-            .toList();
-      }
-    } on FormatException {
-      return [];
     }
-    return [];
-  }
-
-  static void _setDefault(List<AddressModel> addresses, String id) {
-    for (var index = 0; index < addresses.length; index++) {
-      final item = addresses[index];
-      addresses[index] = item.copyWith(isDefault: item.id == id);
+    final single = (await storage.readString('saved_address'))?.trim() ?? '';
+    if (local.isEmpty && single.isNotEmpty) {
+      local.add(AddressModel(id: 'legacy', label: 'Nhà riêng', recipientName: '', phoneNumber: '', fullAddress: single, isDefault: true));
     }
+    if (local.isNotEmpty) {
+      // Địa chỉ cũ có thể thiếu người nhận / SĐT: lấy theo hồ sơ tài khoản.
+      final items = local
+          .where((a) => a.fullAddress.trim().length >= 5)
+          .map((a) => _body(a.copyWith(
+                recipientName: a.recipientName.trim().isEmpty ? user.fullName : a.recipientName,
+                phoneNumber: RegExp(r'^0\d{9}$').hasMatch(a.phoneNumber) ? a.phoneNumber : user.phone,
+              )))
+          .toList();
+      await ApiClient.instance.post('/addresses/import', body: items);
+    }
+    await storage.writeString(_migratedKey, '1');
   }
 }

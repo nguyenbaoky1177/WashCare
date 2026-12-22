@@ -3,6 +3,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/realtime_service.dart';
+import '../core/push_service.dart';
+import '../core/app_nav.dart';
 import '../core/app_colors.dart';
 import '../core/app_settings.dart';
 import '../core/design_tokens.dart';
@@ -17,9 +20,36 @@ class MainNavigationPage extends StatefulWidget {
   State<MainNavigationPage> createState() => _MainNavigationPageState();
 }
 
-class _MainNavigationPageState extends State<MainNavigationPage> {
+class _MainNavigationPageState extends State<MainNavigationPage> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   final Set<int> _loadedTabs = {0};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    RealtimeService.start();
+    PushService.onLogin();
+    // Người dùng nhấn thông báo khi chưa đăng nhập: mở đơn đó ngay sau khi vào app.
+    WidgetsBinding.instance.addPostFrameCallback((_) => AppNav.consumePending());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    RealtimeService.stop();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Chạy nền: ngắt realtime (push đảm nhiệm). Quay lại: kết nối lại và tải dữ liệu bị lỡ.
+    if (state == AppLifecycleState.resumed) {
+      RealtimeService.resume();
+    } else if (state == AppLifecycleState.paused) {
+      RealtimeService.stop();
+    }
+  }
 
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
@@ -133,20 +163,18 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                                           ? Colors.white
                                           : context.mutedColor,
                                     ),
-                                    if (active) ...[
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          item.$3,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
-                                          ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        item.$3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: active ? Colors.white : context.mutedColor,
+                                          fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                                          fontSize: 12,
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ],
                                 ),
                               ),

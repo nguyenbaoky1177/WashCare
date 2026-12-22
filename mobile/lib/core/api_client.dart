@@ -79,7 +79,12 @@ class ApiClient extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Chạy trước khi xóa phiên (gỡ đăng ký push của máy khỏi tài khoản).
+  Future<void> Function()? beforeSignOut;
+
   Future<void> signOut() async {
+    final hook = beforeSignOut;
+    if (hook != null && _token != null) await hook();
     _token = null;
     _user = null;
     final prefs = await SharedPreferences.getInstance();
@@ -166,6 +171,8 @@ class ApiClient extends ChangeNotifier {
     Object? body,
     Map<String, String>? headers,
   }) => request(path, method: 'POST', body: body, headers: headers);
+
+  Future<dynamic> delete(String path) => request(path, method: 'DELETE');
 
   Future<dynamic> put(
     String path, {
@@ -274,8 +281,4 @@ class ApiClient extends ChangeNotifier {
     );
   }
 
-  Future<void> registerDeviceToken(String deviceToken) async {
-    if (!isLoggedIn) return;
-    await post('/auth/device-token', body: {'token': deviceToken});
-  }
 }

@@ -100,7 +100,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
   }
 
   Future<void> _refreshOrders() async {
-    setState(() => _ordersFuture = _loadOrders());
+    setState(() { _ordersFuture = _loadOrders(); });
     await _ordersFuture;
   }
 

@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/api_client.dart';
 import 'core/app_colors.dart';
+import 'core/app_nav.dart';
+import 'core/push_service.dart';
 import 'core/app_settings.dart';
 import 'pages/auth_page.dart';
 import 'pages/main_navigation_page.dart';
@@ -15,6 +17,7 @@ Future<void> main() async {
     ApiClient.instance.init(),
     AppSettings.instance.load(),
   ]);
+  await PushService.init();
 
   runApp(const WashCareApp());
 }
@@ -32,6 +35,8 @@ class WashCareApp extends StatelessWidget {
         return MaterialApp(
           title: 'WashCare',
           debugShowCheckedModeBanner: false,
+          navigatorKey: AppNav.navigatorKey,
+          scaffoldMessengerKey: AppNav.messengerKey,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
           themeMode: settings.dark ? ThemeMode.dark : ThemeMode.light,

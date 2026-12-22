@@ -12,6 +12,7 @@ import '../core/profile_cache.dart';
 import '../core/service_cache.dart';
 import '../core/settings_service.dart';
 import '../models/models.dart';
+import '../widgets/shop_time_picker.dart';
 import '../widgets/washcare_ui.dart';
 import 'saved_addresses_page.dart';
 
@@ -168,32 +169,15 @@ class _OrderPageState extends State<OrderPage> {
       : _pickedServices.map((s) => s.estimatedHours).reduce(max);
 
   DateTime get _earliestDelivery =>
-      OrderService.earliestDelivery(_pickupTime, _maxHours);
+      OrderService.earliestDelivery(_pickupTime, _maxHours, open: _shop.openHour, close: _shop.closeHour);
 
   DateTime get _deliveryTime =>
       _deliveryChoice != null && _deliveryChoice!.isAfter(_earliestDelivery)
       ? _deliveryChoice!
       : _earliestDelivery;
 
-  Future<DateTime?> _askDateTime(DateTime initial, DateTime first) async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial.isBefore(first) ? first : initial,
-      firstDate: DateTime(first.year, first.month, first.day),
-      lastDate: first.add(const Duration(days: 30)),
-    );
-    if (date == null || !mounted) return null;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (time == null || !mounted) return null;
-    if (time.hour < 7 || time.hour > 21 || (time.hour == 21 && time.minute > 0)) {
-      _snack('Tiệm nhận và giao đồ từ 7:00 đến 21:00.');
-      return null;
-    }
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
-  }
+  Future<DateTime?> _askDateTime(DateTime initial, DateTime first) =>
+      pickShopDateTime(context, shop: _shop, initial: initial, first: first);
 
   void _snack(String text) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(text)));
@@ -701,9 +685,9 @@ class _OrderPageState extends State<OrderPage> {
                           borderRadius: BorderRadius.circular(14),
                           onTap: _pickDateTime,
                           child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Giờ thu gom (7:00 – 21:00)',
-                              prefixIcon: Icon(Icons.schedule_outlined),
+                            decoration: InputDecoration(
+                              labelText: 'Giờ thu gom (${_shop.hoursLabel})',
+                              prefixIcon: const Icon(Icons.schedule_outlined),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,

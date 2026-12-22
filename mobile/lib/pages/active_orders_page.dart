@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/realtime_service.dart';
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
 import '../core/app_settings.dart';
@@ -38,9 +39,15 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
   void initState() {
     super.initState();
     _ordersFuture = _loadOrders();
-    _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted && widget.isVisible) _refreshOrders();
+    // Realtime báo có thay đổi thì tải lại; polling 60 giây chỉ là dự phòng khi mất kết nối realtime.
+    RealtimeService.orderTick.addListener(_onTick);
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && widget.isVisible && !RealtimeService.connected) _refreshOrders();
     });
+  }
+
+  void _onTick() {
+    if (mounted && widget.isVisible) _refreshOrders();
   }
 
   @override
@@ -55,6 +62,7 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
   void dispose() {
     _searchCtrl.dispose();
     _pollTimer?.cancel();
+    RealtimeService.orderTick.removeListener(_onTick);
     super.dispose();
   }
 
@@ -72,7 +80,7 @@ class _ActiveOrdersPageState extends State<ActiveOrdersPage> {
 
   Future<void> _refreshOrders() async {
     final future = _loadOrders();
-    if (mounted) setState(() => _ordersFuture = future);
+    if (mounted) setState(() { _ordersFuture = future; });
     try {
       await future;
     } catch (_) {}

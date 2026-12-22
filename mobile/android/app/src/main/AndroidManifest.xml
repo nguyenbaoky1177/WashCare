@@ -1,11 +1,12 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: hỏi quyền hiển thị thông báo đẩy -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:label="WashCare"
         android:name="${applicationName}"
-        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher">
 
         <activity
@@ -29,6 +30,11 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Kênh thông báo đơn hàng (tạo trong MainActivity) -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="orders" />
 
         <!-- Không xóa cấu hình embedding của Flutter -->
         <meta-data

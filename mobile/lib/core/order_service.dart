@@ -2,20 +2,27 @@ import '../models/order_model.dart';
 import 'api_client.dart';
 
 class OrderService {
-  /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa 7:00–21:00 (cùng quy tắc với Web).
-  static DateTime inOpenHours(DateTime dt) {
+  /// Thời điểm sớm nhất >= dt nằm trong giờ mở cửa của tiệm (cùng quy tắc với Web).
+  static DateTime inOpenHours(DateTime dt, {int open = 7, int close = 21}) {
     var d = dt;
-    if (d.hour > 21 || (d.hour == 21 && d.minute > 0)) {
-      d = DateTime(d.year, d.month, d.day + 1, 7, 0);
-    } else if (d.hour < 7) {
-      d = DateTime(d.year, d.month, d.day, 7, 0);
+    if (d.hour > close || (d.hour == close && d.minute > 0)) {
+      d = DateTime(d.year, d.month, d.day + 1, open, 0);
+    } else if (d.hour < open) {
+      d = DateTime(d.year, d.month, d.day, open, 0);
     }
     return d;
   }
 
   /// Giờ giao sớm nhất: giờ lấy + thời gian xử lý lâu nhất của các dịch vụ đã chọn.
-  static DateTime earliestDelivery(DateTime pickup, int hours) =>
-      inOpenHours(pickup.add(Duration(hours: hours)));
+  static DateTime earliestDelivery(DateTime pickup, int hours, {int open = 7, int close = 21}) =>
+      inOpenHours(pickup.add(Duration(hours: hours)), open: open, close: close);
+
+  /// Khách đổi giờ lấy đồ khi đơn còn chờ; máy chủ dời giờ giao tương ứng và báo cho tiệm.
+  static Future<OrderModel> reschedulePickup(int orderId, DateTime pickupAt) async {
+    final res = await ApiClient.instance.put('/orders/$orderId/pickup', body: {'pickupAt': _isoLocal(pickupAt)})
+        as Map<String, dynamic>;
+    return OrderModel.fromJson(res);
+  }
 
   static String _isoLocal(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');

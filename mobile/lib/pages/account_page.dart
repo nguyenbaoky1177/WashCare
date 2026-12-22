@@ -471,8 +471,8 @@ class _AccountPageState extends State<AccountPage> {
                           icon: Icons.call_outlined,
                           title: 'Gọi hotline tiệm',
                           subtitle: _shop.shopPhone.isNotEmpty
-                              ? '${_shop.shopPhone} · 7:00 – 21:00'
-                              : 'Hỗ trợ khách hàng 7:00 – 21:00',
+                              ? '${_shop.shopPhone} · ${_shop.hoursLabel}'
+                              : 'Hỗ trợ khách hàng ${_shop.hoursLabel}',
                           onTap: _callHotline,
                         ),
                       ]),
