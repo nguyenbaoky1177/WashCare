@@ -63,8 +63,9 @@ public class SuggestRequest
 [Route("api")]
 public class CatalogController(AppDbContext db) : ApiBase
 {
+    // Giặt sấy theo kg là dịch vụ chính của tiệm nên đứng đầu bảng giá.
     private Task<List<Service>> ActiveServices() =>
-        db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Category).ThenBy(s => s.Price).ToListAsync();
+        db.Services.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Unit != "kg").ThenBy(s => s.Category).ThenBy(s => s.Price).ToListAsync();
 
     [HttpGet("services")]
     public Task<List<Service>> Services() => ActiveServices();
