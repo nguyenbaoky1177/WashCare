@@ -207,7 +207,7 @@ export default function Orders() {
         <button type="button" className="btn btn-outline-primary" onClick={reload}><i className="bi bi-arrow-clockwise" aria-hidden="true" />Làm mới</button>
         {staff
           ? <button type="button" className="btn btn-primary" onClick={() => setWalkIn(true)}><i className="bi bi-shop" aria-hidden="true" />Tạo đơn tại quầy</button>
-          : <Link className="btn btn-primary" to="/"><i className="bi bi-plus-lg" aria-hidden="true" />Đặt đơn mới</Link>}
+          : <Link className="btn btn-primary" to="/#bang-gia"><i className="bi bi-plus-lg" aria-hidden="true" />Đặt đơn mới</Link>}
       </PageHead>
 
       {staff && <Attention value={filter.need} onPick={(need) => change({ need, status: '' })} />}
