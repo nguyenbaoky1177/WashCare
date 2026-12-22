@@ -40,6 +40,12 @@ public class FcmSender
 
     public bool Enabled => credential != null;
 
+    /// <summary>
+    /// Mỗi đơn chỉ giữ 1 thông báo trên máy: tin mới của cùng đơn thay tin cũ (VD "đã đồng ý" thay "chờ xác nhận"),
+    /// gửi lại khi retry cũng không hiện trùng. App gỡ tag này khi khách mở đơn.
+    /// </summary>
+    public static string Tag(Notification n) => n.OrderId is { } id ? $"o{id}" : $"n{n.Id}";
+
     public async Task<PushResult> Send(string token, Notification n, CancellationToken ct)
     {
         var accessToken = await credential!.UnderlyingCredential.GetAccessTokenForRequestAsync(cancellationToken: ct);
@@ -56,8 +62,7 @@ public class FcmSender
                 android = new
                 {
                     priority = n.Priority == NotificationPriority.Info ? "normal" : "high",
-                    // tag = id: gửi lại (retry) chỉ thay thế thông báo cũ, không hiện trùng.
-                    notification = new { tag = $"n{n.Id}", channel_id = "orders", visibility = "private" },
+                    notification = new { tag = Tag(n), channel_id = "orders", visibility = "private" },
                 },
             },
         };

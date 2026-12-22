@@ -27,7 +27,14 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Mở trang cài đặt thông báo của app để người dùng bật lại quyền đã từ chối.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "washcare/system").setMethodCallHandler { call, result ->
-            if (call.method != "openNotificationSettings") return@setMethodCallHandler result.notImplemented()
+            val nm = getSystemService(NotificationManager::class.java)
+            when (call.method) {
+                // FCM hiển thị thông báo có tag với id 0; tag "o{orderId}" do backend đặt.
+                "clearOrderNotification" -> { nm.cancel("o${call.argument<Int>("orderId")}", 0); return@setMethodCallHandler result.success(null) }
+                "clearAllNotifications" -> { nm.cancelAll(); return@setMethodCallHandler result.success(null) }
+                "openNotificationSettings" -> {}
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             else

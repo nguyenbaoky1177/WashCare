@@ -38,6 +38,14 @@ class PushService {
   /// Mở trang cài đặt thông báo của app (Android không hỏi lại quyền sau khi người dùng đã từ chối).
   static Future<void> openSettings() => _system.invokeMethod('openNotificationSettings');
 
+  /// Khách đã xem trạng thái mới nhất của đơn: gỡ thông báo cũ của đơn đó khỏi thanh thông báo.
+  static Future<void> clearOrder(int orderId) async {
+    if (!_ready) return;
+    try {
+      await _system.invokeMethod('clearOrderNotification', {'orderId': orderId});
+    } on PlatformException catch (_) {}
+  }
+
   /// Đọc lại quyền khi quay về app (người dùng có thể vừa bật/tắt trong Cài đặt), không hiện hộp thoại.
   static Future<void> recheck() async {
     if (!_ready) return;
@@ -119,5 +127,9 @@ class PushService {
     try {
       await FirebaseMessaging.instance.deleteToken();
     } catch (_) {}
+    // Thông báo của tài khoản cũ không được ở lại trên máy cho người đăng nhập sau.
+    try {
+      await _system.invokeMethod('clearAllNotifications');
+    } on PlatformException catch (_) {}
   }
 }

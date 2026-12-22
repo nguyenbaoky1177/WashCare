@@ -251,6 +251,7 @@ class _AuthPageState extends State<AuthPage> {
                       TextFormField(
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Họ và tên',
                           prefixIcon: Icon(Icons.person_outline),
@@ -270,6 +271,7 @@ class _AuthPageState extends State<AuthPage> {
                       TextFormField(
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Số điện thoại',
                           prefixIcon: Icon(Icons.phone_outlined),
@@ -293,6 +295,7 @@ class _AuthPageState extends State<AuthPage> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
                         labelText: 'Email',
@@ -312,6 +315,9 @@ class _AuthPageState extends State<AuthPage> {
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _hidePassword,
+                      textInputAction: TextInputAction.done,
+                      // Bấm "Xong" trên bàn phím là gửi form, không phải chạm nút.
+                      onFieldSubmitted: (_) => _isLoading ? null : _submit(),
                       autofillHints: _isRegister
                           ? const [AutofillHints.newPassword]
                           : const [AutofillHints.password],

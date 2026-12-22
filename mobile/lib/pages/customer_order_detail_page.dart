@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/push_service.dart';
 import '../core/realtime_service.dart';
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
@@ -120,6 +121,7 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
       final fresh = await OrderService.getOrderDetail(_order.id);
       if (fresh != null && mounted) {
         setState(() => _order = fresh);
+        PushService.clearOrder(_order.id);
         if (_order.isCompleted) _loadReview();
       }
     } catch (_) {}
