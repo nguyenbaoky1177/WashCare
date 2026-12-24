@@ -54,6 +54,12 @@ export function Items({ order, staff, act }) {
             <span className="tnum">-{money(order.loyaltyDiscount)}</span>
           </div>
         )}
+        {order.voucherDiscount > 0 && (
+          <div className="sum-row text-success fw-semibold">
+            <span><i className="bi bi-ticket-perforated me-1" aria-hidden="true" />Mã giảm giá ({order.voucherCode})</span>
+            <span className="tnum">-{money(order.voucherDiscount)}</span>
+          </div>
+        )}
         <div className="sum-total"><strong>{estimate ? 'Tạm tính' : 'Tổng cộng'}</strong><span className="pay-amount tnum">{estimate && '≈ '}{money(order.total)}</span></div>
       </div>
       {canEdit && <div className="mt-3">{editing

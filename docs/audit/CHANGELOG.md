@@ -1,3 +1,20 @@
+# Changelog hoàn thiện sau nghiệm thu – 23/12/2026
+
+- **Backend:**
+  - Tách `OrdersController` (từ 915 dòng còn 203 dòng) thành partial classes (`OrdersController.Booking.cs`, `OrdersController.Workflow.cs`, `OrdersController.Payments.cs`) + `OrderRequests.cs`, `OrderViews.cs`.
+  - Xử lý triệt để race condition công suất lấy đồ và ưu đãi khách thân thiết bằng `sp_getapplock` theo thứ tự cố định (`loyalty:{userId}` → `pickup-slot:{yyyyMMddHH}`).
+  - Lưu thêm `PaidByUserId` trên `Order` (migration `PaidByUserId`) cho đối soát sổ quỹ (`AdminController.Cashbook`) và bàn giao ca (`ShiftController`), tránh lệch khi trùng tên hoặc đổi tên nhân viên; ghi `AuditLog.EntityId` theo ID người dùng.
+  - Mở rộng `backend.Tests` lên 57 unit test (57/57 PASS).
+- **Website:**
+  - Tách `OrderDetail.jsx` (từ 801 dòng còn 184 dòng) thành 5 module trong `pages/order-detail/` (`AfterService`, `Payment`, `Progress`, `Quote`, `Schedule`).
+  - Thay `favicon-empty.svg` bằng biểu tượng giọt nước thương hiệu `favicon.svg`; bổ sung `onError` fallback về `/images/services/default.svg` trong `ServiceImage`.
+  - `npm run lint` đạt 0 lỗi, 0 cảnh báo; build sẵn bản sạch vào `backend/wwwroot`.
+- **Mobile (Flutter):**
+  - Tách `home_page.dart` (từ 1.496 còn 235 dòng) vào `widgets/home/*`, tách `customer_order_detail_page.dart` (từ 1.015 còn 609 dòng) vào `widgets/order_detail/*`, thu gọn `vietqr_helper.dart` (339 còn 16 dòng).
+  - Thêm màn hình splash thương hiệu WashCare cho Android (trước Android 12 qua `launch_background.xml` và Android 12+ qua `values-v31/styles.xml`, `values-night-v31/styles.xml`).
+  - Sửa `O11`: bật `autovalidateMode: AutovalidateMode.onUserInteraction` ở `AuthPage` để thông báo lỗi mật khẩu tự biến mất khi gõ lại.
+  - Hạ ràng buộc Dart SDK từ `^3.13.3` xuống `^3.13.0` trong `mobile/pubspec.yaml` để chạy mượt trên Flutter/Dart 3.13.2+.
+
 # Changelog nghiệm thu – 22/12/2026
 
 - Giới hạn số đơn lấy mỗi giờ (`Settings.MaxPickupsPerHour`, migration `PickupCapacity`), gợi ý khung trống gần nhất.

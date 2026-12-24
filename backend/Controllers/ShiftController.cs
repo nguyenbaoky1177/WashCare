@@ -31,7 +31,9 @@ public class ShiftController(AppDbContext db, Notifier notifier) : ApiBase
         var open = await db.Orders.AsNoTracking().Where(o => o.AssignedStaffId == me && !Closed.Contains(o.Status))
             .OrderBy(o => o.PickupAt).Select(o => new { o.Id, o.Code, o.Status, o.ContactName, o.Address, o.PickupAt, o.DeliveryAt }).ToListAsync();
         var paid = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatus.Paid && o.PaidByName == name && o.PaidAt >= today && o.PaidAt < today.AddDays(1))
+            .Where(o => o.PaymentStatus == PaymentStatus.Paid
+                && (o.PaidByUserId == me || (o.PaidByUserId == null && o.PaidByName == name))
+                && o.PaidAt >= today && o.PaidAt < today.AddDays(1))
             .Select(o => new { o.Total, o.PaymentMethod }).ToListAsync();
         return new
         {
@@ -62,7 +64,7 @@ public class ShiftController(AppDbContext db, Notifier notifier) : ApiBase
             if (admin != me)
                 notifier.Add(admin, "ShiftHandover", $"{name} bàn giao ca: {orders.Count} chuyến chờ người nhận",
                     $"{string.Join(", ", orders.Select(o => o.Code))}{(note == "" ? "" : $". {note}")}", NotificationPriority.Important);
-        db.Audit(User, name, "shift.handover", "User", name, $"{orders.Count} chuyến: {string.Join(", ", orders.Select(o => o.Code))}");
+        db.Audit(User, name, "shift.handover", "User", me.ToString(), $"{orders.Count} chuyến: {string.Join(", ", orders.Select(o => o.Code))}");
         await db.SaveChangesAsync();
         return Ok(new { released = orders.Count, codes = orders.Select(o => o.Code) });
     }

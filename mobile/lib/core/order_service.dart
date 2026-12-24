@@ -138,6 +138,7 @@ class OrderService {
     required List<Map<String, dynamic>> items,
     required String paymentMethod,
     required String idempotencyKey,
+    String voucherCode = '',
   }) async {
     final apiItems = items
         .map((i) => {'serviceId': i['serviceId'], 'quantity': i['quantity']})
@@ -153,12 +154,67 @@ class OrderService {
         'pickupAt': _isoLocal(pickupTime),
         'deliveryAt': _isoLocal(deliveryTime),
         'note': note.trim(),
+        'voucherCode': voucherCode.trim(),
         'paymentMethod': method,
         'items': apiItems,
       },
     ) as Map<String, dynamic>;
 
     return ((res['id'] as num).toInt(), (res['total'] as num).toDouble());
+  }
+
+  static Future<List<Map<String, dynamic>>> getActiveVouchers() async {
+    try {
+      final res = await ApiClient.instance.get('/vouchers/active') as List<dynamic>;
+      return res.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> validateVoucher({
+    required String code,
+    required double subtotal,
+    required double shippingFee,
+  }) async {
+    final res = await ApiClient.instance.post(
+      '/vouchers/validate',
+      body: {
+        'code': code.trim().toUpperCase(),
+        'subtotal': subtotal,
+        'shippingFee': shippingFee,
+      },
+    ) as Map<String, dynamic>;
+    return res;
+  }
+
+  static Future<List<Map<String, dynamic>>> getOrderMessages(int orderId) async {
+    final res = await ApiClient.instance.get('/orders/$orderId/messages') as List<dynamic>;
+    return res.whereType<Map<String, dynamic>>().toList();
+  }
+
+  static Future<Map<String, dynamic>> sendOrderMessage(
+    int orderId,
+    String content,
+  ) async {
+    final res = await ApiClient.instance.post(
+      '/orders/$orderId/messages',
+      body: {'content': content.trim()},
+    ) as Map<String, dynamic>;
+    return res;
+  }
+
+  static Future<List<Map<String, dynamic>>> getSupportMessages() async {
+    final res = await ApiClient.instance.get('/chat/support') as List<dynamic>;
+    return res.whereType<Map<String, dynamic>>().toList();
+  }
+
+  static Future<Map<String, dynamic>> sendSupportMessage(String content) async {
+    final res = await ApiClient.instance.post(
+      '/chat/support',
+      body: {'content': content.trim()},
+    ) as Map<String, dynamic>;
+    return res;
   }
 
   static Future<OrderModel> cancelOrder(int orderId, {String? reason}) async {

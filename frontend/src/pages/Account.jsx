@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
@@ -6,6 +6,93 @@ import { AddressBook } from './Addresses.jsx'
 import { ROLE } from '../format.js'
 import { Avatar, CardTitle, Field, Form } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
+
+const GSI_SRC = 'https://accounts.google.com/gsi/client'
+
+function loadGoogleScript() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  const existing = document.querySelector(`script[src="${GSI_SRC}"]`)
+  if (existing) {
+    return new Promise((resolve, reject) => {
+      if (window.google?.accounts?.id) return resolve()
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error('Không tải được dịch vụ Google Sign-In.')), { once: true })
+    })
+  }
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = GSI_SRC
+    s.async = true
+    s.defer = true
+    s.onload = () => resolve()
+    s.onerror = () => reject(new Error('Không tải được dịch vụ Google Sign-In.'))
+    document.head.appendChild(s)
+  })
+}
+
+function GoogleSignIn({ mode = 'login' }) {
+  const { signIn, notify } = useApp()
+  const { data } = useFetch('/auth/providers')
+  const clientId = data?.googleClientId || ''
+  const btnRef = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [ready, setReady] = useState(false)
+  const signInRef = useRef(signIn)
+  const notifyRef = useRef(notify)
+  useEffect(() => {
+    signInRef.current = signIn
+    notifyRef.current = notify
+  }, [signIn, notify])
+
+  useEffect(() => {
+    if (!clientId) return
+    let active = true
+    loadGoogleScript()
+      .then(() => {
+        if (!active || !btnRef.current || !window.google?.accounts?.id) return
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (res) => {
+            if (!res?.credential) return
+            setBusy(true)
+            try {
+              const session = await api('/auth/google', { method: 'POST', body: { idToken: res.credential } })
+              signInRef.current(session)
+              notifyRef.current('Đăng nhập bằng Google thành công!')
+            } catch (e) {
+              notifyRef.current(e.message, 'danger')
+            } finally {
+              setBusy(false)
+            }
+          },
+        })
+        btnRef.current.innerHTML = ''
+        const width = Math.min(400, Math.max(240, Math.floor(btnRef.current.offsetWidth || 340)))
+        window.google.accounts.id.renderButton(btnRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: mode === 'register' ? 'signup_with' : 'continue_with',
+          locale: 'vi',
+          width,
+        })
+        setReady(true)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [clientId, mode])
+
+  if (!clientId) return null
+  return (
+    <div className="auth-google">
+      <div className="auth-divider"><span>hoặc dùng tài khoản Google</span></div>
+      <div className="auth-google-slot" ref={btnRef} aria-busy={busy} />
+      {busy && <p className="small text-secondary text-center mt-2 mb-0">Đang xác thực với Google...</p>}
+      {!ready && !busy && <p className="small text-secondary text-center mt-2 mb-0">Đang tải nút đăng nhập Google...</p>}
+    </div>
+  )
+}
 
 function useForm(initial) {
   const [form, setForm] = useState(initial)
@@ -91,6 +178,7 @@ export function Login({ initialForgot = false }) {
         <Field label="Mật khẩu" icon="lock" type="password" required autoComplete="current-password" placeholder="Nhập mật khẩu" {...bind('password')} />
         <div className="text-end mb-3"><button type="button" className="btn btn-link btn-sm p-0" onClick={() => { setForgot(true); setReset((r) => ({ ...r, email: form.email })) }}>Quên mật khẩu?</button></div>
       </Form>
+      <GoogleSignIn mode="login" />
       <p className="mt-4 mb-0 text-center text-secondary">Chưa có tài khoản? <Link className="fw-semibold" to="/dang-ky" state={location.state}>Đăng ký</Link></p>
     </AuthLayout>
   )
@@ -117,6 +205,7 @@ export function Register() {
           <Field className="col-md-6" label="Nhập lại mật khẩu" icon="lock" type="password" required autoComplete="new-password" {...bind('confirm')} />
         </div>
       </Form>
+      <GoogleSignIn mode="register" />
       <p className="mt-4 mb-0 text-center text-secondary">Đã có tài khoản? <Link className="fw-semibold" to="/dang-nhap">Đăng nhập</Link></p>
     </AuthLayout>
   )

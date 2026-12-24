@@ -36,7 +36,7 @@
 | O08 | P2 | Bồi hoàn khiếu nại (`CompensationAmount`) không trừ vào doanh thu thống kê (khác với hoàn tiền) | Báo cáo doanh thu có thể cao hơn thực tế | Quyết định nghiệp vụ: bồi hoàn tính là chi phí hay giảm doanh thu |
 | O09 | P2 | Nhiều khách trùng số điện thoại: đơn tại quầy gắn vào khách đầu tiên tìm thấy | Hiếm, nhưng có thể gắn nhầm đơn | Cho NV chọn khách khi trùng SĐT |
 | O10 | P3 | **Đợt 2: đã sửa** (cột `col-lg-5 col-xxl-4`, đã kiểm ảnh ở 1.200 px) | — | — |
-| O11 | P3 | Mobile: lỗi "Mật khẩu cần ít nhất 6 ký tự" không tự mất khi gõ lại (chỉ mất khi bấm Đăng nhập) | Gây hiểu nhầm | `autovalidateMode: onUserInteraction` |
+| O11 | P3 | **Đợt hoàn thiện 23/12: đã sửa.** Bật `autovalidateMode: AutovalidateMode.onUserInteraction` trong `auth_page.dart` | — | — |
 | O12 | P3 | **Đợt 2: một phần.** Banner trong app dạng floating, 4 giây; vẫn có thể đè thanh điều hướng | — | — |
 | O13 | P3 | Bundle Web 1 chunk 416 KB (119 KB gzip) | Chấp nhận được | Lazy-load trang admin nếu cần |
 | O14 | P3 | Rate limit theo IP: nhiều người sau cùng NAT (cùng Wi-Fi) chung 30 lần đăng nhập/phút | Hiếm | Giữ nguyên ở quy mô hiện tại |
@@ -71,7 +71,7 @@
 | R3-01 | P1 | Dispatcher push chỉ gửi 100 bản ghi/30 giây, thông báo mới chờ hàng giờ khi hàng đợi dồn | Đã sửa, đã kiểm với FCM thật |
 | R3-02 | P2 | Thiết bị vừa đăng ký nhận lại toàn bộ thông báo cũ (48 cái) | Đã sửa, đã kiểm |
 | R3-03 | P2 | Thẻ "bật lại quyền thông báo" không bao giờ hiện khi người dùng từ chối vĩnh viễn | Đã sửa, đã kiểm |
-| R3-04 | P3 | Icon thông báo / app là logo Flutter | Đã sửa (splash debug vẫn cũ) |
+| R3-04 | P3 | Icon thông báo / app là logo Flutter | Đã sửa hoàn chỉnh (kể cả splash Android <12 và Android 12+ với nền `#1D5FE0` + icon giọt nước WashCare) |
 | R3-05 | P2 | Màn Đặt đơn Mobile một trang dài, không xem lại trước khi đặt | Đã sửa (3 bước) |
 | R3-06 | P3 | Chi tiết đơn: không gọi tiệm được ở đa số trạng thái; QR lớn cho cả đơn tiền mặt | Đã sửa |
 | R3-07 | P3 | Thông báo "chờ xác nhận" cũ vẫn trên thanh thông báo sau khi đã đồng ý | Đã sửa: 1 thông báo/đơn, gỡ khi mở đơn và khi đăng xuất (kiểm trên emulator, trừ đăng xuất) |
@@ -80,5 +80,5 @@
 | R3-10 | P3 | Câu lỗi mạng/5xx khác nhau giữa Web và Mobile; đánh giá đơn thất bại không nói lý do | Đã sửa |
 | R3-11 | P3 | Code chết: 3 file Mobile không ai dùng, thư mục windows/linux/macos/web của Flutter | Đã xóa |
 | R3-12 | P3 | Cuộn lên ở Trang chủ, Đơn hàng, Chi tiết đơn, Tài khoản: chữ đè lên giờ/pin của thanh trạng thái | Đã sửa, kiểm trên emulator |
-| R3-13 | P2 | Không giới hạn số đơn lấy mỗi giờ, tiệm có thể nhận quá sức shipper | Đã thêm cấu hình, mặc định 0 = không giới hạn; có thể vượt 1 đơn khi hai khách đặt cùng lúc (đã ghi trong code) |
+| R3-13 | P2 | Không giới hạn số đơn lấy mỗi giờ, tiệm có thể nhận quá sức shipper | Đã thêm cấu hình (`MaxPickupsPerHour`), mặc định 0 = không giới hạn; đã khóa đồng thời bằng SQL Server `sp_getapplock` (`LockSlot`) theo thứ tự cố định `loyalty:* → pickup-slot:*` (có test `tests/capacity-concurrency.mjs`) |
 | R3-14 | P2 | Không có bàn giao ca: nhân viên nghỉ thì chuyến vẫn treo tên họ | Đã thêm "Bàn giao ca" |

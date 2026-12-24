@@ -24,12 +24,15 @@ class ApiClient extends ChangeNotifier {
   static final ApiClient instance = ApiClient._();
 
   static const _tokenKey = 'washcare_jwt_token';
+  static const _refreshKey = 'washcare_refresh_token';
   static const _userKey = 'washcare_current_user';
   static const _envUrl = String.fromEnvironment('API_URL');
 
   String? _token;
+  String? _refreshToken;
   ProfileModel? _user;
   bool _initialized = false;
+  Future<bool>? _refreshing;
 
   String? get token => _token;
   ProfileModel? get currentUser => _user;
@@ -53,6 +56,7 @@ class ApiClient extends ChangeNotifier {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString(_tokenKey);
+    _refreshToken = prefs.getString(_refreshKey);
     final rawUser = prefs.getString(_userKey);
     if (rawUser != null && _token != null && _token!.isNotEmpty) {
       try {
@@ -61,6 +65,7 @@ class ApiClient extends ChangeNotifier {
         );
       } catch (_) {
         _token = null;
+        _refreshToken = null;
         _user = null;
       }
     }
@@ -68,11 +73,21 @@ class ApiClient extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _saveSession(String token, Map<String, dynamic> userJson) async {
+  Future<void> _saveSession(
+    String token,
+    Map<String, dynamic> userJson, {
+    String? refreshToken,
+  }) async {
     _token = token;
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      _refreshToken = refreshToken;
+    }
     _user = ProfileModel.fromJson(userJson);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
+    if (_refreshToken != null && _refreshToken!.isNotEmpty) {
+      await prefs.setString(_refreshKey, _refreshToken!);
+    }
     await prefs.setString(_userKey, jsonEncode(userJson));
     notifyListeners();
   }
@@ -90,12 +105,52 @@ class ApiClient extends ChangeNotifier {
   Future<void> signOut() async {
     final hook = beforeSignOut;
     if (hook != null && _token != null) await hook();
+    if (_token != null && !insecureInRelease) {
+      try {
+        await http
+            .post(Uri.parse('$baseUrl/auth/logout'), headers: _headers())
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
     _token = null;
+    _refreshToken = null;
     _user = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
+    await prefs.remove(_refreshKey);
     await prefs.remove(_userKey);
     notifyListeners();
+  }
+
+  Future<bool> _tryRefresh() {
+    final rt = _refreshToken;
+    if (rt == null || rt.isEmpty) return Future.value(false);
+    return _refreshing ??= _doRefresh(rt).whenComplete(() => _refreshing = null);
+  }
+
+  Future<bool> _doRefresh(String rt) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/refresh'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': rt}),
+          )
+          .timeout(apiRequestTimeout);
+      if (res.statusCode < 200 || res.statusCode >= 300) return false;
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final token = data['token'] as String?;
+      final user = data['user'] as Map<String, dynamic>?;
+      if (token == null || user == null) return false;
+      await _saveSession(
+        token,
+        user,
+        refreshToken: data['refreshToken'] as String?,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Map<String, String> _headers([Map<String, String>? extra]) {
@@ -112,6 +167,7 @@ class ApiClient extends ChangeNotifier {
     String method = 'GET',
     Object? body,
     Map<String, String>? headers,
+    bool retried = false,
   }) async {
     if (insecureInRelease) {
       throw const ApiException(
@@ -159,6 +215,21 @@ class ApiClient extends ChangeNotifier {
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return data;
+    }
+
+    if (response.statusCode == 401 &&
+        _token != null &&
+        !retried &&
+        !path.startsWith('/auth/')) {
+      if (await _tryRefresh()) {
+        return request(
+          path,
+          method: method,
+          body: body,
+          headers: headers,
+          retried: true,
+        );
+      }
     }
 
     if (response.statusCode == 401 && _token != null) {
@@ -211,6 +282,29 @@ class ApiClient extends ChangeNotifier {
     await _saveSession(
       res['token'] as String,
       res['user'] as Map<String, dynamic>,
+      refreshToken: res['refreshToken'] as String?,
+    );
+    return _user!;
+  }
+
+  Future<String> fetchGoogleClientId() async {
+    try {
+      final res = await get('/auth/providers') as Map<String, dynamic>?;
+      return (res?['googleClientId'] as String?)?.trim() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<ProfileModel> loginWithGoogle(String idToken) async {
+    final res = await post(
+      '/auth/google',
+      body: {'idToken': idToken},
+    ) as Map<String, dynamic>;
+    await _saveSession(
+      res['token'] as String,
+      res['user'] as Map<String, dynamic>,
+      refreshToken: res['refreshToken'] as String?,
     );
     return _user!;
   }
@@ -235,6 +329,7 @@ class ApiClient extends ChangeNotifier {
     await _saveSession(
       res['token'] as String,
       res['user'] as Map<String, dynamic>,
+      refreshToken: res['refreshToken'] as String?,
     );
     return _user!;
   }

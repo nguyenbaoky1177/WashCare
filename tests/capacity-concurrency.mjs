@@ -19,7 +19,7 @@ const login = async (email, password) => (await ok('POST', '/api/auth/login', { 
 const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
 
 const admin = await login('admin@giatui.vn', 'Admin@123')
-const customers = [await login('khach@giatui.vn', 'Khach@123'), await login('khach2.test@giatui.vn', 'Khach2@123')]
+const customers = [await login('khach@giatui.vn', 'Khach@123'), await login('ha@giatui.vn', 'Khach@123')]
 const original = await ok('GET', '/api/settings')
 const closed = new Set((original.closedDates ?? '').split(/[\s,;]+/).filter(Boolean))
 const setLimit = (n) => ok('PUT', '/api/settings', { token: admin, body: { ...original, maxPickupsPerHour: n } })

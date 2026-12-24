@@ -53,10 +53,101 @@ public class ResetPasswordRequest
     [Required, StringLength(100, MinimumLength = 6, ErrorMessage = Rules.PasswordError)] public string NewPassword { get; set; } = "";
 }
 
-[Route("api/auth")]
-public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, TokenService tokens) : ApiBase
+public class GoogleLoginRequest
 {
-    private object Session(User u) => new { token = tokens.Create(u), user = UserDto.From(u) };
+    [Required(ErrorMessage = "Thiếu mã xác thực từ Google.")] public string IdToken { get; set; } = "";
+}
+
+public class RefreshTokenRequest
+{
+    [Required(ErrorMessage = "Thiếu refresh token.")] public string RefreshToken { get; set; } = "";
+}
+
+[Route("api/auth")]
+public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, TokenService tokens, GoogleAuthService google) : ApiBase
+{
+    private async Task<object> IssueSession(User u)
+    {
+        var rawRefresh = TokenService.CreateRefreshToken();
+        u.RefreshTokenHash = TokenService.HashRefreshToken(rawRefresh);
+        u.RefreshTokenExpiresAt = DateTime.Now.AddDays(7);
+        await db.SaveChangesAsync();
+        return new { token = tokens.Create(u), refreshToken = rawRefresh, user = UserDto.From(u) };
+    }
+
+    /// <summary>Thông tin cấu hình công khai cho các phương thức đăng nhập (VD: Google Client ID).</summary>
+    [HttpGet("providers")]
+    public object Providers() => new { googleClientId = google.PrimaryClientId };
+
+    /// <summary>Cấp lại Access Token mới bằng Refresh Token (duy trì phiên đăng nhập mượt mà 7 ngày).</summary>
+    [HttpPost("refresh"), EnableRateLimiting("auth")]
+    public async Task<IActionResult> Refresh(RefreshTokenRequest r)
+    {
+        var hash = TokenService.HashRefreshToken(r.RefreshToken.Trim());
+        var user = await db.Users.FirstOrDefaultAsync(u => u.RefreshTokenHash == hash);
+        if (user is null || !user.IsActive || user.RefreshTokenExpiresAt is null || user.RefreshTokenExpiresAt < DateTime.Now)
+            return Unauthorized(new { message = "Phiên làm mới đã hết hạn, vui lòng đăng nhập lại." });
+        return Ok(await IssueSession(user));
+    }
+
+    /// <summary>Thu hồi Refresh Token khi người dùng đăng xuất chủ động.</summary>
+    [HttpPost("logout"), Authorize]
+    public async Task<IActionResult> Logout()
+    {
+        var user = await db.Users.FindAsync(User.Id());
+        if (user is not null)
+        {
+            user.RefreshTokenHash = "";
+            user.RefreshTokenExpiresAt = null;
+            await db.SaveChangesAsync();
+        }
+        return Ok(new { message = "Đã đăng xuất." });
+    }
+
+    /// <summary>Đăng nhập hoặc tự tạo tài khoản khách hàng bằng Google ID Token (không cần nhập lại email/tên/mật khẩu).</summary>
+    [HttpPost("google"), EnableRateLimiting("auth")]
+    public async Task<IActionResult> GoogleLogin(GoogleLoginRequest r)
+    {
+        if (!google.Enabled)
+            return Fail("Tiệm chưa cấu hình đăng nhập bằng Google.");
+        var info = await google.VerifyAsync(r.IdToken);
+        if (info is null || !info.EmailVerified)
+            return Fail("Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.");
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == info.Email);
+        if (user is not null)
+        {
+            if (!user.IsActive) return Fail("Tài khoản đã bị khóa.");
+            if (string.IsNullOrWhiteSpace(user.FullName) && !string.IsNullOrWhiteSpace(info.FullName))
+                user.FullName = info.FullName;
+            return Ok(await IssueSession(user));
+        }
+
+        user = new User
+        {
+            Email = info.Email,
+            FullName = info.FullName,
+            Phone = "",
+            Address = "",
+            PasswordHash = "",
+            Role = Role.Customer,
+            IsActive = true,
+        };
+        db.Users.Add(user);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Trường hợp bấm đúp song song tạo trùng email: đọc lại bản ghi vừa tạo.
+            db.ChangeTracker.Clear();
+            user = await db.Users.FirstOrDefaultAsync(u => u.Email == info.Email);
+            if (user is null) throw;
+            if (!user.IsActive) return Fail("Tài khoản đã bị khóa.");
+        }
+        return Ok(await IssueSession(user));
+    }
 
     [HttpPost("register"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(RegisterRequest r)
@@ -67,7 +158,7 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
         user.PasswordHash = hasher.HashPassword(user, r.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync();
-        return Ok(Session(user));
+        return Ok(await IssueSession(user));
     }
 
     [HttpPost("login"), EnableRateLimiting("auth")]
@@ -77,11 +168,11 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
         if (user is null) return Fail("Email hoặc mật khẩu không đúng.");
         if (string.IsNullOrEmpty(user.PasswordHash))
-            return Fail("Tài khoản khách tại quầy chưa đặt mật khẩu. Vui lòng dùng Quên mật khẩu hoặc liên hệ tiệm.");
+            return Fail("Tài khoản này chưa đặt mật khẩu (đăng nhập bằng Google hoặc tạo tại quầy). Hãy chọn Tiếp tục với Google hoặc Quên mật khẩu.");
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, r.Password) == PasswordVerificationResult.Failed)
             return Fail("Email hoặc mật khẩu không đúng.");
         if (!user.IsActive) return Fail("Tài khoản đã bị khóa.");
-        return Ok(Session(user));
+        return Ok(await IssueSession(user));
     }
 
     [HttpGet("me"), Authorize]
@@ -123,12 +214,13 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest r)
     {
         var user = (await db.Users.FindAsync(User.Id()))!;
+        if (string.IsNullOrEmpty(user.PasswordHash))
+            return Fail("Tài khoản đăng nhập bằng Google chưa có mật khẩu. Hãy dùng Quên mật khẩu để tạo mật khẩu mới.");
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, r.CurrentPassword) == PasswordVerificationResult.Failed)
             return Fail("Mật khẩu hiện tại không đúng.");
         user.PasswordHash = hasher.HashPassword(user, r.NewPassword);
         user.TokenVersion++;
-        await db.SaveChangesAsync();
-        return Ok(Session(user));
+        return Ok(await IssueSession(user));
     }
 
     /// <summary>

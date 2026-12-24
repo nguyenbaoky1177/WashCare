@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, uploadImage } from '../api.js'
 import { useApp } from '../app-context.js'
 import { dateTime, FLOW, STATUS } from '../format.js'
@@ -10,6 +10,8 @@ import { Payment } from './order-detail/Payment.jsx'
 import { Progress } from './order-detail/Progress.jsx'
 import { DeliveryTime, PickupTime, AssignStaff, ReturnTime } from './order-detail/Schedule.jsx'
 import { ReviewCard, ComplaintCard, AdminRecoveryCard } from './order-detail/AfterService.jsx'
+import { OrderChat } from './order-detail/OrderChat.jsx'
+import { PrintTicket } from './order-detail/PrintTicket.jsx'
 
 const Info = ({ icon, label, children }) => (
   <div className="meta mb-3"><i className={`bi bi-${icon}`} aria-hidden="true" /><span><small>{label}</small>{children}</span></div>
@@ -18,11 +20,15 @@ const Info = ({ icon, label, children }) => (
 export default function OrderDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const backUrl = typeof location.state?.back === 'string' && location.state.back.startsWith('/') ? location.state.back : '/don-hang'
+  const backLabel = backUrl.startsWith('/giao-nhan') ? 'Quay lại giao nhận' : 'Danh sách đơn'
   const { user, setCart, notify } = useApp()
   const { data: order, error, setData, reload } = useFetch(`/orders/${id}`, 60000)
   const [busy, setBusy] = useState(false)
   const [requote, setRequote] = useState(false)
   const [showAllHistory, setShowAllHistory] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
   if (!order) return <Loading error={error} />
 
   const staff = user.role !== 'Customer'
@@ -61,7 +67,7 @@ export default function OrderDetail() {
 
   return (
     <>
-      <Link to="/don-hang" className="btn btn-ghost btn-sm mb-2"><i className="bi bi-arrow-left" aria-hidden="true" />Danh sách đơn</Link>
+      <Link to={backUrl} className="btn btn-ghost btn-sm mb-2"><i className="bi bi-arrow-left" aria-hidden="true" />{backLabel}</Link>
       <PageHead eyebrow={`Đặt lúc ${dateTime(order.createdAt)}`} title={`Đơn ${order.code}`}>
         {order.isWalkIn && <span className="pill pill-info">Tại quầy</span>}
         <StatusBadge value={order.status} />
@@ -70,7 +76,7 @@ export default function OrderDetail() {
         {order.pickupFailCount > 0 && order.status === 'Pending' && <span className="pill pill-warning">Lấy lỗi ×{order.pickupFailCount}</span>}
         {order.deliveryFailCount > 0 && <span className="pill pill-warning">Giao lỗi ×{order.deliveryFailCount}</span>}
         {order.complaintStatus === 'Open' && <span className="pill pill-danger">Có khiếu nại</span>}
-        {staff && <button type="button" className="btn btn-soft btn-sm d-print-none" onClick={() => window.print()}><i className="bi bi-printer" aria-hidden="true" />In phiếu</button>}
+        {staff && <button type="button" className="btn btn-soft btn-sm d-print-none" onClick={() => setPrintOpen(true)}><i className="bi bi-qr-code" aria-hidden="true" />In phiếu / Tem QR</button>}
         {!staff && order.status === 'Completed' && <button type="button" className="btn btn-primary btn-sm" onClick={reorder}><i className="bi bi-arrow-repeat" aria-hidden="true" />Đặt lại đơn này</button>}
       </PageHead>
 
@@ -96,6 +102,7 @@ export default function OrderDetail() {
       <div className="row g-4 align-items-start">
         <div className="col-lg-7 col-xxl-8">
           <div className="card mb-4"><div className="card-pad"><CardTitle icon="basket2" title="Dịch vụ trong đơn" /><Items order={order} staff={staff} act={act} /></div></div>
+          <OrderChat orderId={order.id} />
           {(order.status === 'Completed' || order.status === 'Cancelled' || order.status === 'Returned' || order.complaintStatus) && (
             <div className="row g-3 mb-4">
               {order.status === 'Completed' && (!staff || order.rating) && (
@@ -179,6 +186,7 @@ export default function OrderDetail() {
           {canCancel && <button type="button" className="btn btn-outline-danger w-100" disabled={busy} onClick={cancel}><i className="bi bi-x-circle" aria-hidden="true" />{atShop ? 'Không nhận giặt, trả lại đồ' : 'Hủy đơn'}</button>}
         </div>
       </div>
+      {printOpen && <PrintTicket order={order} onClose={() => setPrintOpen(false)} />}
     </>
   )
 }

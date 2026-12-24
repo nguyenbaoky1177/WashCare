@@ -39,8 +39,16 @@ export default function Checkout() {
   const { data: shop } = useFetch('/settings')
   const { data: loyalty } = useFetch('/auth/loyalty')
   const { data: book } = useFetch('/addresses')
+  const { data: activeVouchers } = useFetch('/vouchers/active')
   const navigate = useNavigate()
   const [saveAddr, setSaveAddr] = useState(true)
+  const [voucherInput, setVoucherInput] = useState(() => {
+    const saved = sessionStorage.getItem('washcare_voucher') || ''
+    if (saved) sessionStorage.removeItem('washcare_voucher')
+    return saved
+  })
+  const [appliedVoucher, setAppliedVoucher] = useState(null)
+  const [voucherBusy, setVoucherBusy] = useState(false)
   const [form, setForm] = useState(() => {
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
@@ -80,6 +88,8 @@ export default function Checkout() {
   const subtotal = lines.reduce((sum, s) => sum + amount(s), 0)
   const shipping = shop.freeShipFrom > 0 && subtotal >= shop.freeShipFrom ? 0 : shop.shippingFee
   const loyaltyDiscount = loyalty?.eligible ? Math.min(loyalty.discountAmount, subtotal + shipping) : 0
+  const voucherDiscount = appliedVoucher ? Math.min(appliedVoucher.discount || 0, Math.max(0, subtotal + shipping - loyaltyDiscount)) : 0
+  const grandTotal = Math.max(0, subtotal + shipping - loyaltyDiscount - voucherDiscount)
   const weighed = lines.some((s) => s.unit === 'kg')
   const approx = weighed ? '≈ ' : ''
   const hours = Math.max(...lines.map((s) => s.estimatedHours))
@@ -92,11 +102,28 @@ export default function Checkout() {
   // Tự đề xuất giờ giao sớm nhất, người dùng có thể chọn muộn hơn.
   const delivery = form.deliveryAt > earliest ? form.deliveryAt : earliest
 
+  const applyVoucher = async (codeText) => {
+    const code = (codeText ?? voucherInput).trim().toUpperCase()
+    if (!code) return
+    setVoucherBusy(true)
+    try {
+      const res = await api('/vouchers/validate', { method: 'POST', body: { code, subtotal, shippingFee: shipping } })
+      setAppliedVoucher(res)
+      setVoucherInput(res.code)
+      notify(`Đã áp dụng mã ${res.code} (-${money(res.discount)}).`)
+    } catch (e) {
+      setAppliedVoucher(null)
+      notify(e.message, 'danger')
+    } finally {
+      setVoucherBusy(false)
+    }
+  }
+
   const submit = async () => {
     const order = await api('/orders', {
       method: 'POST',
       headers: { 'Idempotency-Key': idemKey },
-      body: { ...form, pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
+      body: { ...form, voucherCode: appliedVoucher?.code || '', pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
     })
     setCart({})
     const known = book?.some((a) => a.fullAddress.trim().toLowerCase() === form.address.trim().toLowerCase())
@@ -176,10 +203,49 @@ export default function Checkout() {
               ))}
             </fieldset>
             <p className="small text-secondary mb-2">{METHODS.find(([v]) => v === form.paymentMethod)?.[3]}</p>
+
+            <div className="mb-3 pt-2 border-top">
+              <div className="form-label small mb-1"><i className="bi bi-ticket-perforated me-1 text-primary" aria-hidden="true" />Mã giảm giá</div>
+              <div className="d-flex gap-2">
+                <input
+                  className="form-control form-control-sm"
+                  placeholder="Nhập mã (VD: WASHCARE20)"
+                  aria-label="Mã giảm giá"
+                  maxLength={30}
+                  value={voucherInput}
+                  onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                />
+                {appliedVoucher ? (
+                  <button type="button" className="btn btn-outline-secondary btn-sm text-nowrap" onClick={() => { setAppliedVoucher(null); setVoucherInput('') }}>Bỏ mã</button>
+                ) : (
+                  <button type="button" className="btn btn-soft btn-sm text-nowrap" disabled={voucherBusy || !voucherInput.trim()} onClick={() => applyVoucher()}>Áp dụng</button>
+                )}
+              </div>
+              {activeVouchers?.length > 0 && (
+                <div className="voucher-chips mt-2">
+                  {activeVouchers.slice(0, 4).map((v) => (
+                    <button
+                      type="button"
+                      key={v.id}
+                      className={`voucher-chip ${appliedVoucher?.code === v.code ? 'is-active' : ''}`}
+                      title={v.description || v.code}
+                      onClick={() => applyVoucher(v.code)}
+                    >
+                      <strong>{v.code}</strong>
+                      {v.description && <span>{v.description}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="sum-row"><span className="text-secondary">Tiền dịch vụ</span><span className="tnum">{approx}{money(subtotal)}</span></div>
             <div className="sum-row"><span className="text-secondary">Phí giao nhận</span>{shipping ? <span className="tnum">{money(shipping)}</span> : <span className="pill pill-success">Miễn phí</span>}</div>
             {loyaltyDiscount > 0 && (
               <div className="sum-row text-success fw-semibold"><span><i className="bi bi-gift me-1" aria-hidden="true" />Ưu đãi khách thân thiết</span><span className="tnum">-{money(loyaltyDiscount)}</span></div>
+            )}
+            {voucherDiscount > 0 && (
+              <div className="sum-row text-success fw-semibold"><span><i className="bi bi-ticket-perforated me-1" aria-hidden="true" />Mã {appliedVoucher.code}</span><span className="tnum">-{money(voucherDiscount)}</span></div>
             )}
             {loyalty && loyalty.everyOrders > 0 && loyalty.discountAmount > 0 && !loyalty.eligible && (
               <div className="small text-secondary mt-1"><i className="bi bi-award me-1 text-warning" aria-hidden="true" />Khách thân thiết: {loyalty.progress}/{loyalty.everyOrders} đơn hoàn thành (còn {loyalty.remaining} đơn để giảm {money(loyalty.discountAmount)}).</div>
@@ -190,7 +256,7 @@ export default function Checkout() {
                 <div className="progress-thin"><span style={{ width: `${(subtotal / shop.freeShipFrom) * 100}%` }} /></div>
               </div>
             )}
-            <div className="sum-total mb-2"><strong>{weighed ? 'Tạm tính' : 'Tổng cộng'}</strong><span className="pay-amount tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</span></div>
+            <div className="sum-total mb-2"><strong>{weighed ? 'Tạm tính' : 'Tổng cộng'}</strong><span className="pay-amount tnum">{approx}{money(grandTotal)}</span></div>
             <p className="small text-secondary mb-2">{weighed ? 'Giá chính xác chốt sau khi tiệm cân đồ.' : 'Tiệm đếm lại khi nhận đồ và gửi báo giá.'}</p>
             {/* Trình duyệt kiểm tra các ô trước, rồi mới mở bảng xem lại. */}
             <Form id="order" onSubmit={async () => setReview(true)} submit={<><i className="bi bi-card-checklist" aria-hidden="true" />Xem lại & đặt đơn</>} buttonClass="btn btn-primary btn-lg w-100" />
@@ -202,7 +268,7 @@ export default function Checkout() {
         <div className="d-flex align-items-center justify-content-between gap-3">
           <div>
             <small className="text-secondary d-block">{weighed ? 'Tạm tính' : 'Tổng cộng'}</small>
-            <strong className="fs-5 tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</strong>
+            <strong className="fs-5 tnum">{approx}{money(grandTotal)}</strong>
           </div>
           <button type="submit" form="order" className="btn btn-primary"><i className="bi bi-card-checklist" aria-hidden="true" />Xem lại & đặt đơn</button>
         </div>
@@ -217,7 +283,8 @@ export default function Checkout() {
               ))}
               <tr><td colSpan={2} className="text-secondary">Phí giao nhận</td><td className="text-end tnum">{money(shipping)}</td></tr>
               {loyaltyDiscount > 0 && <tr className="text-success"><td colSpan={2}>Ưu đãi khách thân thiết</td><td className="text-end tnum">-{money(loyaltyDiscount)}</td></tr>}
-              <tr><th colSpan={2}>{weighed ? 'Tạm tính' : 'Tổng cộng'}</th><th className="text-end tnum">{approx}{money(subtotal + shipping - loyaltyDiscount)}</th></tr>
+              {voucherDiscount > 0 && <tr className="text-success"><td colSpan={2}>Mã giảm giá ({appliedVoucher.code})</td><td className="text-end tnum">-{money(voucherDiscount)}</td></tr>}
+              <tr><th colSpan={2}>{weighed ? 'Tạm tính' : 'Tổng cộng'}</th><th className="text-end tnum">{approx}{money(grandTotal)}</th></tr>
             </tbody>
           </table>
           <dl className="row small mb-3">

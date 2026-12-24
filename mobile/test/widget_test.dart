@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:washcare/core/app_colors.dart';
+import 'package:washcare/pages/splash_page.dart';
 import 'package:washcare/widgets/order/order_checkout_bar.dart';
 
 void main() {
@@ -107,5 +108,23 @@ void main() {
     );
 
     expect(find.text('WashCare'), findsOneWidget);
+  });
+
+  testWidgets('SplashPage renders animated logo and triggers onComplete', (
+    WidgetTester tester,
+  ) async {
+    var done = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SplashPage(
+          duration: const Duration(milliseconds: 400),
+          onComplete: () => done = true,
+        ),
+      ),
+    );
+    expect(find.text('WashCare'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(done, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }

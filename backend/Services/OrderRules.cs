@@ -10,8 +10,33 @@ public static class Pricing
     {
         o.Subtotal = o.Items.Sum(i => Math.Round(i.UnitPrice * i.Quantity, 0, MidpointRounding.AwayFromZero));
         o.ShippingFee = freeShipFrom > 0 && o.Subtotal >= freeShipFrom ? 0 : shippingFee;
-        var discount = Math.Clamp(o.LoyaltyDiscount, 0, o.Subtotal + o.ShippingFee);
+        var discount = Math.Clamp(o.LoyaltyDiscount + o.VoucherDiscount, 0, o.Subtotal + o.ShippingFee);
         o.Total = o.Subtotal + o.ShippingFee - discount;
+    }
+
+    /// <summary>Tính số tiền giảm thực tế từ mã giảm giá và kiểm tra điều kiện áp dụng (có phân biệt đơn tại quầy).</summary>
+    public static (decimal Discount, string? Error) CalculateVoucher(Voucher v, decimal subtotal, decimal shippingFee, DateTime now, bool isWalkIn = false)
+    {
+        if (!v.IsActive) return (0, "Mã giảm giá đã ngừng hoạt động.");
+        if (v.ExpiresAt is { } exp && exp < now) return (0, "Mã giảm giá đã hết hạn.");
+        if (v.MaxUses > 0 && v.UsedCount >= v.MaxUses) return (0, "Mã giảm giá đã hết lượt sử dụng.");
+        if (isWalkIn && (!v.AllowWalkIn || v.DiscountType == VoucherType.FreeShip))
+            return (0, $"Mã {v.Code} chỉ áp dụng cho đơn đặt online, không dùng tại quầy.");
+        if (v.MinOrderSubtotal > 0 && subtotal < v.MinOrderSubtotal)
+            return (0, $"Đơn cần tối thiểu {v.MinOrderSubtotal:#,0}đ để áp dụng mã {v.Code}.");
+
+        decimal discount = v.DiscountType switch
+        {
+            VoucherType.FreeShip => shippingFee,
+            VoucherType.Percent => Math.Round(subtotal * v.Value / 100m, 0, MidpointRounding.AwayFromZero),
+            _ => v.Value,
+        };
+        if (v.DiscountType == VoucherType.Percent && v.MaxDiscount > 0 && discount > v.MaxDiscount)
+            discount = v.MaxDiscount;
+        discount = Math.Clamp(discount, 0, subtotal + shippingFee);
+        if (v.DiscountType == VoucherType.FreeShip && shippingFee <= 0)
+            return (0, "Đơn này đã được miễn phí giao nhận rồi.");
+        return (discount, null);
     }
 
     /// <summary>Trả về thông báo lỗi nếu số lượng không hợp lệ, ngược lại null.</summary>

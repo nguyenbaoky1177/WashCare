@@ -24,6 +24,9 @@ public class User
     /// <summary>Mã OTP đặt lại mật khẩu (6 chữ số, hết hạn sau 15 phút).</summary>
     [MaxLength(10)] public string ResetCode { get; set; } = "";
     public DateTime? ResetCodeExpiresAt { get; set; }
+    /// <summary>Hash SHA-256 của Refresh Token giúp tự làm mới phiên đăng nhập (không lưu bản gốc).</summary>
+    [MaxLength(128)] public string RefreshTokenHash { get; set; } = "";
+    public DateTime? RefreshTokenExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
@@ -72,7 +75,8 @@ public class Order
     public PaymentMethod PaymentMethod { get; set; }
     public PaymentStatus PaymentStatus { get; set; }
     public DateTime? PaidAt { get; set; }
-    /// <summary>Người xác nhận đã thu tiền (đối soát cuối ngày).</summary>
+    /// <summary>Người xác nhận đã thu tiền (đối soát cuối ngày theo ID và tên tại thời điểm thu).</summary>
+    public int? PaidByUserId { get; set; }
     [MaxLength(100)] public string PaidByName { get; set; } = "";
     public decimal Subtotal { get; set; }
     public decimal ShippingFee { get; set; }
@@ -82,6 +86,9 @@ public class Order
     /// <summary>Ưu đãi giảm giá khách hàng thân thiết đã áp dụng.</summary>
     public decimal LoyaltyDiscount { get; set; }
     [MaxLength(200)] public string LoyaltyNote { get; set; } = "";
+    /// <summary>Mã giảm giá (voucher) và số tiền đã giảm cho đơn này.</summary>
+    [MaxLength(30)] public string VoucherCode { get; set; } = "";
+    public decimal VoucherDiscount { get; set; }
     public decimal Total { get; set; }
     /// <summary>Lúc tiệm cân đồ tính theo kg; trước đó tổng tiền chỉ là tạm tính.</summary>
     public DateTime? WeighedAt { get; set; }
@@ -229,4 +236,43 @@ public class AuditLog
     // Có thể là email (tối đa 150) hoặc tên dịch vụ (100).
     [MaxLength(150)] public string EntityId { get; set; } = "";
     [MaxLength(500)] public string Detail { get; set; } = "";
+}
+
+public enum VoucherType { Fixed, Percent, FreeShip }
+
+/// <summary>Mã giảm giá do Admin tạo, khách áp dụng khi đặt đơn.</summary>
+public class Voucher
+{
+    public int Id { get; set; }
+    [MaxLength(30)] public string Code { get; set; } = "";
+    [MaxLength(200)] public string Description { get; set; } = "";
+    public VoucherType DiscountType { get; set; } = VoucherType.Fixed;
+    /// <summary>Số tiền giảm (Fixed), phần trăm 1-100 (Percent), hoặc không dùng (FreeShip).</summary>
+    public decimal Value { get; set; }
+    public decimal MinOrderSubtotal { get; set; }
+    /// <summary>Giảm tối đa cho loại Percent (0 = không giới hạn).</summary>
+    public decimal MaxDiscount { get; set; }
+    /// <summary>Tổng lượt dùng tối đa (0 = không giới hạn).</summary>
+    public int MaxUses { get; set; }
+    public int UsedCount { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    /// <summary>Chỉ những mã được Admin bật cờ này (và không phải FreeShip) mới được áp dụng cho đơn tạo tại quầy.</summary>
+    public bool AllowWalkIn { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Tin nhắn trao đổi trực tiếp giữa khách hàng và nhân viên (OrderId = null là chat hỗ trợ chung).</summary>
+public class OrderMessage
+{
+    public long Id { get; set; }
+    public int CustomerId { get; set; }
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+    public int SenderId { get; set; }
+    [MaxLength(100)] public string SenderName { get; set; } = "";
+    public Role SenderRole { get; set; }
+    [MaxLength(500)] public string Content { get; set; } = "";
+    [MaxLength(200)] public string ImageUrl { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

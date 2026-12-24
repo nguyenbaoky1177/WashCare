@@ -22,10 +22,17 @@ import '../widgets/washcare_ui.dart';
 import 'saved_addresses_page.dart';
 
 class OrderPage extends StatefulWidget {
-  const OrderPage({super.key, this.initialQuantities = const {}});
+  const OrderPage({
+    super.key,
+    this.initialQuantities = const {},
+    this.initialVoucherCode = '',
+  });
 
   /// Số lượng chọn sẵn theo mã dịch vụ: dịch vụ vừa xem ở Trang chủ, hoặc các món của đơn cũ khi "Đặt lại".
   final Map<int, double> initialQuantities;
+
+  /// Mã giảm giá chọn sẵn khi khách bấm "Dùng ngay" từ Kho voucher.
+  final String initialVoucherCode;
 
   @override
   State<OrderPage> createState() => _OrderPageState();
@@ -49,6 +56,11 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   final _noteCtrl = TextEditingController();
+  final _voucherCtrl = TextEditingController();
+  List<Map<String, dynamic>> _activeVouchers = [];
+  String _appliedVoucherCode = '';
+  double _voucherDiscount = 0;
+  bool _applyingVoucher = false;
 
   List<ServiceModel> _services = [];
   final Map<int, double> _quantities = {};
@@ -82,6 +94,9 @@ class _OrderPageState extends State<OrderPage> {
     super.initState();
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     _pickupTime = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 9, 0);
+    if (widget.initialVoucherCode.isNotEmpty) {
+      _voucherCtrl.text = widget.initialVoucherCode.trim().toUpperCase();
+    }
     _loadData();
   }
 
@@ -91,6 +106,7 @@ class _OrderPageState extends State<OrderPage> {
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
     _noteCtrl.dispose();
+    _voucherCtrl.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -107,10 +123,12 @@ class _OrderPageState extends State<OrderPage> {
         SettingsService.getSettings(force: true),
         SettingsService.getLoyalty(),
         AddressService.getAddresses(),
+        OrderService.getActiveVouchers(),
       ]);
       if (!mounted) return;
       final profile = results[0] as ProfileModel?;
       _savedAddresses = results[4] as List<AddressModel>;
+      _activeVouchers = results[5] as List<Map<String, dynamic>>;
       final defaultAddr =
           _savedAddresses.where((a) => a.isDefault).firstOrNull ??
           _savedAddresses.firstOrNull;
@@ -196,7 +214,38 @@ class _OrderPageState extends State<OrderPage> {
       : 0;
 
   double get _finalTotal =>
-      (_subtotal + _shippingFee - _loyaltyDiscount).clamp(0, double.infinity);
+      (_subtotal + _shippingFee - _loyaltyDiscount - _voucherDiscount)
+          .clamp(0, double.infinity);
+
+  Future<void> _applyVoucher([String? forcedCode]) async {
+    final code = (forcedCode ?? _voucherCtrl.text).trim().toUpperCase();
+    if (code.isEmpty || _applyingVoucher) return;
+    setState(() => _applyingVoucher = true);
+    try {
+      final res = await OrderService.validateVoucher(
+        code: code,
+        subtotal: _subtotal,
+        shippingFee: _shippingFee,
+      );
+      if (!mounted) return;
+      final d = (res['discount'] as num?)?.toDouble() ?? 0;
+      setState(() {
+        _appliedVoucherCode = res['code']?.toString() ?? code;
+        _voucherCtrl.text = _appliedVoucherCode;
+        _voucherDiscount = d;
+      });
+      _snack('Đã áp dụng mã $_appliedVoucherCode (-${_money(d)}).');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _appliedVoucherCode = '';
+        _voucherDiscount = 0;
+      });
+      _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _applyingVoucher = false);
+    }
+  }
 
   String _money(double v) => formatVnd(v);
 
@@ -392,6 +441,7 @@ class _OrderPageState extends State<OrderPage> {
         items: items,
         paymentMethod: _paymentMethod,
         idempotencyKey: _idemKey,
+        voucherCode: _appliedVoucherCode,
       );
       await OrderService.clearOrderKey();
       if (_saveAddress && _addressIsNew) {
@@ -799,6 +849,78 @@ class _OrderPageState extends State<OrderPage> {
                               ),
                             ],
                             const Divider(height: 24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _voucherCtrl,
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Mã giảm giá',
+                                      hintText: 'VD: WASHCARE20',
+                                      prefixIcon: Icon(
+                                        Icons.confirmation_number_outlined,
+                                      ),
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (_appliedVoucherCode.isNotEmpty)
+                                  OutlinedButton(
+                                    onPressed: () => setState(() {
+                                      _appliedVoucherCode = '';
+                                      _voucherDiscount = 0;
+                                      _voucherCtrl.clear();
+                                    }),
+                                    child: const Text('Bỏ mã'),
+                                  )
+                                else
+                                  FilledButton.tonal(
+                                    onPressed: _applyingVoucher
+                                        ? null
+                                        : () => _applyVoucher(),
+                                    child: const Text('Áp dụng'),
+                                  ),
+                              ],
+                            ),
+                            if (_activeVouchers.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: _activeVouchers.take(4).map((v) {
+                                    final code = v['code']?.toString() ?? '';
+                                    final selected =
+                                        _appliedVoucherCode == code;
+                                    return ActionChip(
+                                      label: Text(
+                                        code,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                          color: selected
+                                              ? Colors.white
+                                              : primaryBlue,
+                                        ),
+                                      ),
+                                      backgroundColor:
+                                          selected ? primaryBlue : paleBlue,
+                                      side: BorderSide(
+                                        color: primaryBlue.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                      ),
+                                      onPressed: () => _applyVoucher(code),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ],
+                            const Divider(height: 24),
                             _summaryRow('Tạm tính dịch vụ', _money(_subtotal)),
                             const SizedBox(height: 6),
                             _summaryRow(
@@ -817,6 +939,14 @@ class _OrderPageState extends State<OrderPage> {
                               _summaryRow(
                                 'Ưu đãi khách thân thiết',
                                 '-${_money(_loyaltyDiscount)}',
+                                valueColor: const Color(0xFF0B7A50),
+                              ),
+                            ],
+                            if (_voucherDiscount > 0) ...[
+                              const SizedBox(height: 6),
+                              _summaryRow(
+                                'Mã giảm giá ($_appliedVoucherCode)',
+                                '-${_money(_voucherDiscount)}',
                                 valueColor: const Color(0xFF0B7A50),
                               ),
                             ],

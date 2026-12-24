@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/api_client.dart';
 import '../core/app_colors.dart';
@@ -24,6 +25,59 @@ class _AuthPageState extends State<AuthPage> {
   bool _isRegister = false;
   bool _isLoading = false;
   bool _hidePassword = true;
+  String _googleClientId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProviders();
+  }
+
+  Future<void> _loadProviders() async {
+    final id = await ApiClient.instance.fetchGoogleClientId();
+    if (mounted && id.isNotEmpty) {
+      setState(() => _googleClientId = id);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_isLoading || _googleClientId.isEmpty) return;
+    setState(() => _isLoading = true);
+    try {
+      final gs = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: _googleClientId,
+      );
+      await gs.signOut();
+      final account = await gs.signIn();
+      if (account == null) return;
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        _showMessage('Không lấy được mã xác thực từ Google.');
+        return;
+      }
+      final user = await ApiClient.instance.loginWithGoogle(idToken);
+      if (user.role != 'customer') {
+        await ApiClient.instance.signOut();
+        if (!mounted) return;
+        _showMessage(
+          'Ứng dụng di động dành cho Khách hàng. ${user.roleDisplayName} vui lòng đăng nhập trên Web.',
+        );
+        return;
+      }
+      if (!mounted) return;
+      _showMessage('Đăng nhập bằng Google thành công!');
+    } on ApiException catch (e) {
+      _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Không thể đăng nhập Google: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -149,6 +203,7 @@ class _AuthPageState extends State<AuthPage> {
               constraints: const BoxConstraints(maxWidth: 430),
               child: Form(
                 key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -373,6 +428,53 @@ class _AuthPageState extends State<AuthPage> {
                               ),
                       ),
                     ),
+
+                    if (_googleClientId.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'hoặc',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        height: 50,
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading ? null : _signInWithGoogle,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: Colors.black87,
+                            side: BorderSide(color: Colors.grey.shade300),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.g_mobiledata_rounded,
+                            size: 28,
+                            color: Color(0xFF1A73E8),
+                          ),
+                          label: const Text(
+                            'Tiếp tục với Google',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 12),
 

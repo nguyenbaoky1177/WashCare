@@ -19,6 +19,7 @@ public class CreateOrderRequest
     public DateTime PickupAt { get; set; }
     public DateTime DeliveryAt { get; set; }
     [StringLength(500)] public string? Note { get; set; }
+    [StringLength(30)] public string? VoucherCode { get; set; }
     public PaymentMethod PaymentMethod { get; set; }
     [Required, MinLength(1, ErrorMessage = "Chọn ít nhất một dịch vụ."), MaxLength(20)] public List<ItemRequest> Items { get; set; } = [];
 }
@@ -69,6 +70,7 @@ public class WalkInOrderRequest
     [StringLength(250)] public string? Address { get; set; }
     public DateTime DeliveryAt { get; set; }
     [StringLength(500)] public string? Note { get; set; }
+    [StringLength(30)] public string? VoucherCode { get; set; }
     public PaymentMethod PaymentMethod { get; set; }
     public bool PaidNow { get; set; }
     [Required, MinLength(1, ErrorMessage = "Chọn ít nhất một dịch vụ."), MaxLength(20)] public List<ItemRequest> Items { get; set; } = [];

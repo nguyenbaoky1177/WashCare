@@ -1,6 +1,32 @@
 export const getToken = () => localStorage.getItem('token')
+export const getRefreshToken = () => localStorage.getItem('refreshToken')
 
-export async function api(path, { method = 'GET', body, headers: extra } = {}) {
+let refreshing = null
+
+async function tryRefresh() {
+  const rt = getRefreshToken()
+  if (!rt) return false
+  if (!refreshing) {
+    refreshing = fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: rt }),
+    })
+      .then(async (r) => {
+        if (!r.ok) return false
+        const s = await r.json().catch(() => null)
+        if (!s?.token) return false
+        localStorage.setItem('token', s.token)
+        if (s.refreshToken) localStorage.setItem('refreshToken', s.refreshToken)
+        return true
+      })
+      .catch(() => false)
+      .finally(() => { refreshing = null })
+  }
+  return refreshing
+}
+
+export async function api(path, { method = 'GET', body, headers: extra, _retried = false } = {}) {
   const token = getToken()
   const form = body instanceof FormData
   let res
@@ -13,6 +39,9 @@ export async function api(path, { method = 'GET', body, headers: extra } = {}) {
     })
   } catch {
     throw new Error('Không kết nối được WashCare. Hãy kiểm tra mạng rồi thử lại.')
+  }
+  if (res.status === 401 && token && !_retried && !path.startsWith('/auth/')) {
+    if (await tryRefresh()) return api(path, { method, body, headers: extra, _retried: true })
   }
   const data = await res.json().catch(() => null)
   if (res.ok) return data

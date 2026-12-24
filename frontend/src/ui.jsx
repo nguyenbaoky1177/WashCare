@@ -60,7 +60,18 @@ export const Avatar = ({ name = '', className = '' }) => (
   <span className={`avatar ${className}`} aria-hidden="true">{name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
 )
 
-export const ServiceImage = ({ src, className = 'svc-thumb' }) => <img className={className} src={src || '/images/services/default.svg'} alt="" loading="lazy" />
+export const ServiceImage = ({ src, className = 'svc-thumb' }) => (
+  <img
+    className={className}
+    src={src || '/images/services/default.svg'}
+    alt=""
+    loading="lazy"
+    onError={(e) => {
+      e.currentTarget.onerror = null
+      e.currentTarget.src = '/images/services/default.svg'
+    }}
+  />
+)
 
 /** Ảnh riêng tư qua API có Bearer token (nếu là URL công khai cũ thì hiển thị trực tiếp). */
 export function AuthImage({ src, alt, className = 'scale-photo' }) {

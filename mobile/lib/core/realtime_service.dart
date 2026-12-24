@@ -11,6 +11,7 @@ import 'notification_service.dart';
 class RealtimeService {
   static HubConnection? _conn;
   static final ValueNotifier<int> orderTick = ValueNotifier(0);
+  static final ValueNotifier<int> chatTick = ValueNotifier(0);
   static bool get connected => _conn?.state == HubConnectionState.Connected;
 
   static Future<void> start() async {
@@ -29,6 +30,7 @@ class RealtimeService {
         .withAutomaticReconnect(retryDelays: [0, 2000, 5000, 10000, 30000])
         .build();
     conn.on('order', (_) => orderTick.value++);
+    conn.on('chat', (_) => chatTick.value++);
     conn.on('notification', (args) {
       final n = (args?.isNotEmpty ?? false) && args!.first is Map
           ? Map<String, dynamic>.from(args.first as Map)

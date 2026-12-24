@@ -35,6 +35,7 @@ builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Co
 builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubUserIdProvider>();
 builder.Services.AddSingleton(jwtKey);
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<GoogleAuthService>();
 builder.Services.AddSingleton<SuggestService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddMemoryCache();

@@ -4,6 +4,7 @@ import { useApp } from '../app-context.js'
 import { money } from '../format.js'
 import { CardTitle, Field, Form, Loading, Modal, PageHead, ServiceImage } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
+import { VouchersTab } from './VouchersTab.jsx'
 
 const EMPTY = { name: '', category: '', description: '', unit: 'kg', price: 20000, estimatedHours: 24, tags: '', icon: '🧺', imageUrl: '', isActive: true }
 
@@ -134,6 +135,9 @@ export default function Services() {
         <button type="button" role="tab" aria-selected={tab === 'settings'} aria-pressed={tab === 'settings'} className="chip" onClick={() => setTab('settings')}>
           <i className="bi bi-sliders me-1" aria-hidden="true" />Cấu hình tiệm, Ưu đãi & Thanh toán
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'vouchers'} aria-pressed={tab === 'vouchers'} className="chip" onClick={() => setTab('vouchers')}>
+          <i className="bi bi-ticket-perforated me-1" aria-hidden="true" />Mã giảm giá
+        </button>
       </div>
       {tab === 'catalog' ? (
         <div className="card mb-4 overflow-hidden"><div className="table-responsive">
@@ -161,7 +165,7 @@ export default function Services() {
             </tbody>
           </table>
         </div></div>
-      ) : <ShopForm />}
+      ) : tab === 'vouchers' ? <VouchersTab /> : <ShopForm />}
       {editing && <Modal title={editing.id ? 'Sửa dịch vụ' : 'Thêm dịch vụ'} onClose={close}><ServiceForm initial={editing} categories={[...new Set(data.map((s) => s.category))]} onDone={done} onCancel={close} /></Modal>}
     </>
   )

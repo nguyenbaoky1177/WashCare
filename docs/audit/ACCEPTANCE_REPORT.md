@@ -15,11 +15,11 @@ Mọi kiểm thử chạy trên DB riêng `GiatUiDb_Audit` (backend cổng 5090)
 
 Ảnh trước và sau: `screenshots/mobile-before`, `mobile-after`, `push`, `web`.
 
-**Còn tồn tại**
-- Trang chủ Mobile vẫn dày: 1.636 dòng, thẻ dịch vụ dùng gradient và icon to.
-- Thẻ thành viên dùng nền tối gradient. Đây là chủ ý làm điểm nhấn, nhưng hơi "template".
-- Splash của bản debug vẫn là logo Flutter.
-- Bộ chọn ngày khi có ngày nghỉ chưa được bấm thử trên emulator.
+**Còn tồn tại (cập nhật 23/12/2026)**
+- Trang chủ Mobile đã được tách gọn (`home_page.dart` còn 235 dòng + 4 widget trong `widgets/home/`), thẻ dịch vụ giữ phong cách thương hiệu rõ ràng.
+- Thẻ thành viên dùng nền tối gradient (chủ ý làm điểm nhấn).
+- Splash Android đã được thay bằng nền `#1D5FE0` và icon giọt nước WashCare (cả `drawable/launch_background.xml` và `values-v31/styles.xml`).
+- Bộ chọn ngày khi có ngày nghỉ đã có ảnh chụp xác minh (`screenshots/final/mobile-customer/bo-chon-ngay-ngay-nghi-bi-mo.jpg`).
 
 ## B. Chức năng
 
@@ -31,13 +31,13 @@ Mọi kiểm thử chạy trên DB riêng `GiatUiDb_Audit` (backend cổng 5090)
 
 | Bộ | Kết quả cuối (22/12) |
 |---|---|
-| `dotnet test backend.Tests` | 52/52 |
+| `dotnet test backend.Tests` | 57/57 (xác minh lại 23/12) |
 | `tests/smoke.mjs` (API + phân quyền + OTP qua SMTP cục bộ) | Đạt |
 | `tests/scenarios.mjs` (kịch bản vận hành) | Đạt |
 | `tests/scenario-refund.mjs` | Doanh thu +60.000, sau hoàn −20.000, khớp |
 | `npm run test:e2e` (Playwright, Edge) | 13/13, gồm 2 luồng xuyên vai trò và responsive 10 trang × 6 chiều rộng |
-| `flutter analyze` / `flutter test` | Sạch / 31/31 |
-| `npm run lint` / `npm run build` | 0 lỗi (4 cảnh báo `Date.now` trong render, có sẵn từ trước) / đạt |
+| `flutter analyze` / `flutter test` | Sạch / đạt (xác minh lại 23/12 với Dart 3.13.2) |
+| `npm run lint` / `npm run build` | 0 lỗi, 0 cảnh báo (`oxlint`) / build `backend/wwwroot` đạt |
 | APK debug | Build và cài lên emulator đạt |
 
 **Chưa kiểm qua giao diện**
@@ -68,9 +68,8 @@ Các mục này đã kiểm qua API, trừ mục Mobile cuối. Enter để đă
 - Thêm `StatusBarScrim` dùng chung.
 - Thêm `.editorconfig`; định dạng Dart thống nhất bằng `dart format`.
 
-**Còn tồn tại (người tiếp quản cần biết)**
-- `OrdersController` vẫn là file lớn nhất (860 dòng, khoảng 30 endpoint). Chưa tách thêm vì mỗi endpoint đã ngắn; tách thêm lúc này chủ yếu là dời code đi chỗ khác.
-- Web: `OrderDetail.jsx` 841 dòng. Mobile: `home_page.dart` 1.636 dòng, `customer_order_detail_page.dart` 1.185 dòng. Đây là ứng viên tách widget tiếp theo.
+**Còn tồn tại (người tiếp quản cần biết — cập nhật 23/12/2026)**
+- Đã tách xong các file lớn: `OrdersController.cs` (203 dòng + 3 partial `Booking/Workflow/Payments`), `OrderDetail.jsx` (184 dòng + 5 component trong `pages/order-detail/`), `home_page.dart` (235 dòng + 4 widget trong `widgets/home/`), `customer_order_detail_page.dart` (609 dòng + 2 widget trong `widgets/order_detail/`).
 - Mobile dùng `setState` + service tĩnh, không có state management chung. Đủ dùng ở quy mô hiện tại.
 - Có 2 bộ quy tắc hiển thị trạng thái (Web `format.js`, Mobile `order_model.dart`) phải sửa song song.
 

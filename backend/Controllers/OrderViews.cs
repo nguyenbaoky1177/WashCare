@@ -23,7 +23,7 @@ public static class OrderViews
     public static object Detail(Order o) => new
     {
         o.Id, o.Code, o.ContactName, o.Phone, o.Address, o.PickupAt, o.DeliveryAt, o.ReturnAt, o.CreatedAt, o.Note,
-        o.Subtotal, o.ShippingFee, o.LoyaltyDiscount, o.LoyaltyNote, o.Total,
+        o.Subtotal, o.ShippingFee, o.LoyaltyDiscount, o.LoyaltyNote, o.VoucherCode, o.VoucherDiscount, o.Total,
         o.Status, o.PaymentStatus, o.PaymentMethod, o.PaidAt, o.IsWalkIn, o.PickupFailCount, o.DeliveryFailCount,
         o.AssignedStaffId, o.AssignedStaffName,
         o.WeighedAt, o.ItemCount,

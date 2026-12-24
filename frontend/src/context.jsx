@@ -32,10 +32,13 @@ export function AppProvider({ children }) {
 
   const signIn = (session) => {
     localStorage.setItem('token', session.token)
+    if (session.refreshToken) localStorage.setItem('refreshToken', session.refreshToken)
     setUser(session.user)
   }
   const signOut = useCallback(() => {
+    if (getToken()) api('/auth/logout', { method: 'POST' }).catch(() => {})
     localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
     setUser(null)
   }, [setUser])
 

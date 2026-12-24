@@ -9,6 +9,7 @@ import 'core/push_service.dart';
 import 'core/app_settings.dart';
 import 'pages/auth_page.dart';
 import 'pages/main_navigation_page.dart';
+import 'pages/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -140,22 +141,40 @@ class WashCareApp extends StatelessWidget {
   }
 }
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _splashDone = false;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: ApiClient.instance,
       builder: (context, _) {
-        if (!ApiClient.instance.initialized) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+        final Widget screen;
+        if (!_splashDone || !ApiClient.instance.initialized) {
+          screen = SplashPage(
+            key: const ValueKey('splash'),
+            onComplete: () {
+              if (mounted) setState(() => _splashDone = true);
+            },
           );
+        } else if (ApiClient.instance.isLoggedIn) {
+          screen = const MainNavigationPage(key: ValueKey('main'));
+        } else {
+          screen = const AuthPage(key: ValueKey('auth'));
         }
-        return ApiClient.instance.isLoggedIn
-            ? const MainNavigationPage()
-            : const AuthPage();
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: screen,
+        );
       },
     );
   }

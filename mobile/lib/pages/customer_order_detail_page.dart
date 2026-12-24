@@ -17,6 +17,7 @@ import '../models/models.dart';
 import '../widgets/shop_time_picker.dart';
 import '../widgets/order_review_dialog.dart';
 import '../widgets/order_status_badge.dart';
+import '../widgets/order_detail/order_chat_card.dart';
 import '../widgets/order_detail/order_info_cards.dart';
 import '../widgets/order_detail/order_progress_cards.dart';
 
@@ -565,6 +566,9 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
 
                       // 5. SERVICES RECEIPT CARD
                       OrderCostCard(order: _order),
+
+                      // 5b. LIVE ORDER CHAT
+                      OrderChatCard(orderId: _order.id),
 
                       // 6. VIETQR & REPORT TRANSFER
                       if (const [

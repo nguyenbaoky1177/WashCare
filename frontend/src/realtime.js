@@ -20,7 +20,7 @@ export function connect() {
     .withAutomaticReconnect([0, 2000, 5000, 10000, 30000, 60000])
     .configureLogging(LogLevel.None)
     .build()
-  for (const ev of ['order', 'notification', 'notifications-read']) c.on(ev, (data) => emit(ev, data))
+  for (const ev of ['order', 'chat', 'notification', 'notifications-read']) c.on(ev, (data) => emit(ev, data))
   c.onreconnected(() => emit('resync'))
   // Hết lượt thử lại tự động (mất mạng lâu): thử lại theo chu kỳ.
   c.onclose(() => { if (conn === c) setTimeout(() => conn === c && start(c), 30000) })

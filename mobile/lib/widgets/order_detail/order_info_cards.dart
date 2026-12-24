@@ -77,6 +77,13 @@ class OrderCostCard extends StatelessWidget {
               order.formattedLoyaltyDiscount,
               color: const Color(0xFF16845B),
             ),
+          if (order.voucherDiscount > 0)
+            _feeRow(
+              context,
+              'Mã giảm giá (${order.voucherCode})',
+              '-${formatVnd(order.voucherDiscount)}',
+              color: const Color(0xFF16845B),
+            ),
           const Divider(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

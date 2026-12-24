@@ -70,6 +70,7 @@ export default function Dashboard() {
       ['Từ ngày', data.from, 'Đến ngày', data.to],
       ['Doanh thu thực (đ)', data.revenue, 'Hoàn tiền (đ)', data.refundTotal ?? 0],
       ['Đơn đã thu tiền', data.paidOrders, 'Đơn mới', data.newOrders],
+      ['Tổng giảm Voucher (đ)', data.promotions?.voucherDiscountTotal ?? 0, 'Ưu đãi thân thiết (đ)', data.promotions?.loyaltyDiscountTotal ?? 0],
       [],
       ['DOANH THU THEO NGÀY'],
       ['Ngày', 'Doanh thu (đ)', 'Số đơn đã thu'],
@@ -154,6 +155,41 @@ export default function Dashboard() {
                   </div>
                 ))}
               </div>
+            </div></div>
+          )}
+
+          {data.promotions && (
+            <div className="card mb-4"><div className="card-pad">
+              <CardTitle icon="ticket-perforated" title="Hiệu quả Voucher & Ưu đãi khách hàng">
+                <Link className="btn btn-soft btn-sm" to="/kho-voucher">Quản lý kho voucher<i className="bi bi-arrow-right" aria-hidden="true" /></Link>
+              </CardTitle>
+              <div className="row g-3 mb-3">
+                {[
+                  ['Tổng giảm từ Voucher', money(data.promotions.voucherDiscountTotal), `${data.promotions.voucherOrders} đơn áp dụng mã`, 'primary'],
+                  ['Ưu đãi khách thân thiết', money(data.promotions.loyaltyDiscountTotal), `${data.promotions.loyaltyOrders} đơn hưởng ưu đãi`, 'success'],
+                  ['Tổng chi phí ưu đãi', money((data.promotions.voucherDiscountTotal || 0) + (data.promotions.loyaltyDiscountTotal || 0)), 'Trong khoảng thời gian đang chọn', 'warning'],
+                ].map(([label, val, sub, tone]) => (
+                  <div className="col-md-4" key={label}>
+                    <div className="rounded-3 border px-3 py-2 h-100 bg-light bg-opacity-50">
+                      <div className="small text-secondary fw-semibold">{label}</div>
+                      <div className={`fs-5 fw-bold tnum text-${tone}`}>{val}</div>
+                      <div className="text-secondary" style={{ fontSize: '.76rem' }}>{sub}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {data.promotions.topVouchers?.length > 0 ? (
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead><tr><th>Top mã giảm giá</th><th className="text-end">Số đơn áp dụng</th><th className="text-end">Tổng tiền đã giảm</th></tr></thead>
+                    <tbody>
+                      {data.promotions.topVouchers.map((v) => (
+                        <tr key={v.code}><td><strong className="code">{v.code}</strong></td><td className="text-end tnum">{v.orders}</td><td className="text-end tnum fw-semibold text-success">-{money(v.discount)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="small text-secondary mb-0">Chưa có đơn hàng nào áp dụng mã giảm giá trong khoảng thời gian này.</p>}
             </div></div>
           )}
 

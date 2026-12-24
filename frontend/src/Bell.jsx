@@ -19,7 +19,7 @@ const group = (at) => {
  * Trung tâm thông báo: lịch sử lưu trên máy chủ (vẫn xem được khi push không tới), số chưa đọc đồng bộ
  * giữa các thiết bị, thông báo mới đến qua realtime. Tab đang ẩn thì hiện thông báo của trình duyệt (nếu cho phép).
  */
-export default function Bell() {
+export default function Bell({ className = '' }) {
   const { notify } = useApp()
   const navigate = useNavigate()
   const [items, setItems] = useState(null)
@@ -66,7 +66,7 @@ export default function Bell() {
   const askPermission = () => Notification.requestPermission().then(setPerm)
 
   return (
-    <div className="bell ms-auto ms-lg-2 order-lg-last" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+    <div className={`bell ${className}`.trim()} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
       <button type="button" className="btn btn-ghost btn-icon" aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <i className="bi bi-bell fs-5" aria-hidden="true" />
         {unread > 0 && <span className="badge-count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}

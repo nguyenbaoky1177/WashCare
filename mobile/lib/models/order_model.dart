@@ -24,6 +24,8 @@ class OrderModel {
   final double totalPrice;
   final double shippingFee;
   final double loyaltyDiscount;
+  final String voucherCode;
+  final double voucherDiscount;
   final int? rating;
   final String? reviewNote;
   final String? servicesSummary;
@@ -61,6 +63,8 @@ class OrderModel {
     required this.totalPrice,
     this.shippingFee = 0,
     this.loyaltyDiscount = 0,
+    this.voucherCode = '',
+    this.voucherDiscount = 0,
     this.rating,
     this.reviewNote,
     this.servicesSummary,
@@ -151,6 +155,9 @@ class OrderModel {
           double.tryParse(json['shippingFee']?.toString() ?? '') ?? 0.0,
       loyaltyDiscount:
           double.tryParse(json['loyaltyDiscount']?.toString() ?? '') ?? 0.0,
+      voucherCode: json['voucherCode']?.toString() ?? '',
+      voucherDiscount:
+          double.tryParse(json['voucherDiscount']?.toString() ?? '') ?? 0.0,
       rating: (json['rating'] as num?)?.toInt(),
       reviewNote: json['reviewNote']?.toString(),
       servicesSummary: json['services']?.toString(),

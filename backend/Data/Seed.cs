@@ -7,6 +7,16 @@ public static class Seed
 {
     public static void Run(AppDbContext db, IPasswordHasher<User> hasher)
     {
+        if (!db.Vouchers.Any())
+        {
+            db.Vouchers.AddRange(
+            [
+                new Voucher { Code = "WASHCARE20", Description = "Giảm 20.000đ cho đơn từ 100.000đ", DiscountType = VoucherType.Fixed, Value = 20000, MinOrderSubtotal = 100000, MaxUses = 200, AllowWalkIn = true, IsActive = true },
+                new Voucher { Code = "FREESHIP", Description = "Miễn phí giao nhận cho đơn từ 60.000đ", DiscountType = VoucherType.FreeShip, Value = 0, MinOrderSubtotal = 60000, MaxUses = 200, AllowWalkIn = false, IsActive = true },
+                new Voucher { Code = "GIAM10", Description = "Giảm 10% (tối đa 30.000đ) cho đơn từ 80.000đ", DiscountType = VoucherType.Percent, Value = 10, MinOrderSubtotal = 80000, MaxDiscount = 30000, MaxUses = 200, AllowWalkIn = false, IsActive = true },
+            ]);
+            db.SaveChanges();
+        }
         if (db.Users.Any()) return;
 
         User NewUser(string name, string email, string phone, Role role, string password, string address = "")

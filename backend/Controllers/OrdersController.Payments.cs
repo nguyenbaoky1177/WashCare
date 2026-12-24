@@ -35,7 +35,8 @@ public partial class OrdersController
         ApplyRowVersion(o);
         (o.PaymentStatus, o.PaymentMethod) = (r.Status, r.Method);
         o.PaidAt = r.Status == PaymentStatus.Paid ? DateTime.Now : null;
-        // Người xác nhận thu tiền: dùng để đối soát tiền mặt cuối ngày theo nhân viên.
+        // Người xác nhận thu tiền: lưu cả ID và tên để đối soát chính xác kể cả khi trùng tên hoặc đổi tên.
+        o.PaidByUserId = r.Status == PaymentStatus.Paid ? User.Id() : null;
         o.PaidByName = r.Status == PaymentStatus.Paid ? await MyName() : "";
         await AddHistory(o, r.Status == PaymentStatus.Paid
             ? $"Đã thu {o.Total:#,0}đ ({(r.Method == PaymentMethod.Cash ? "tiền mặt" : "chuyển khoản")})"
@@ -58,6 +59,7 @@ public partial class OrdersController
         o.PaymentMethod = PaymentMethod.Cash;
         o.PaymentStatus = PaymentStatus.Paid;
         o.PaidAt = DateTime.Now;
+        o.PaidByUserId = User.Id();
         o.PaidByName = await MyName();
         if (OrderFlow.CheckTransition(o, OrderStatus.Completed) is { } stErr) return Fail(stErr);
         o.Status = OrderStatus.Completed;
@@ -145,6 +147,7 @@ public partial class OrdersController
             notes.Add("đặt lại thanh toán về Chưa thanh toán");
             o.PaymentStatus = PaymentStatus.Unpaid;
             o.PaidAt = null;
+            o.PaidByUserId = null;
             o.PaidByName = "";
         }
         if (notes.Count == 0) return Fail("Không có thay đổi nào cần hoàn tác.");

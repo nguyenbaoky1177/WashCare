@@ -135,22 +135,31 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
         var d = date ?? DateOnly.FromDateTime(DateTime.Today);
         var (a, b) = (d.ToDateTime(TimeOnly.MinValue), d.AddDays(1).ToDateTime(TimeOnly.MinValue));
         var paid = await db.Orders.AsNoTracking().Where(o => o.PaymentStatus == PaymentStatus.Paid && o.PaidAt >= a && o.PaidAt < b)
-            .OrderBy(o => o.PaidAt).Select(o => new { o.Id, o.Code, o.ContactName, o.Total, o.PaymentMethod, o.PaidAt, o.PaidByName }).ToListAsync();
+            .OrderBy(o => o.PaidAt).Select(o => new { o.Id, o.Code, o.ContactName, o.Total, o.PaymentMethod, o.PaidAt, o.PaidByUserId, o.PaidByName }).ToListAsync();
         var refunds = await db.Orders.AsNoTracking().Where(o => o.RefundedAt >= a && o.RefundedAt < b)
             .Select(o => new { o.Id, o.Code, o.RefundAmount, o.RefundNote, o.RefundedAt }).ToListAsync();
+        var collectorNames = await db.Users.AsNoTracking()
+            .Where(u => paid.Select(o => o.PaidByUserId).Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName);
         return new
         {
             date = d,
             cash = paid.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
             transfer = paid.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
             refund = refunds.Sum(o => o.RefundAmount),
-            // Đơn thu trước khi có cột người thu: gom vào "Không ghi người thu" để vẫn đối soát được tổng.
-            byCollector = paid.GroupBy(o => string.IsNullOrEmpty(o.PaidByName) ? "Không ghi người thu" : o.PaidByName)
-                .Select(g => new
+            // Gom theo ID người thu (tránh gộp nhầm khi trùng tên hoặc đổi tên); đơn cũ chưa có ID thì gom theo PaidByName.
+            byCollector = paid.GroupBy(o => o.PaidByUserId is { } uid ? $"id:{uid}" : $"name:{(string.IsNullOrEmpty(o.PaidByName) ? "Không ghi người thu" : o.PaidByName)}")
+                .Select(g =>
                 {
-                    name = g.Key, orders = g.Count(),
-                    cash = g.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
-                    transfer = g.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
+                    var first = g.First();
+                    var label = first.PaidByUserId is { } uid && collectorNames.TryGetValue(uid, out var cur) ? cur
+                        : (string.IsNullOrEmpty(first.PaidByName) ? "Không ghi người thu" : first.PaidByName);
+                    return new
+                    {
+                        name = label, orders = g.Count(),
+                        cash = g.Where(o => o.PaymentMethod == PaymentMethod.Cash).Sum(o => o.Total),
+                        transfer = g.Where(o => o.PaymentMethod == PaymentMethod.Transfer).Sum(o => o.Total),
+                    };
                 }).OrderByDescending(x => x.cash),
             payments = paid,
             refunds,
@@ -178,6 +187,8 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
         var returnedInPeriod = periodOrders.Count(o => o.Status == OrderStatus.Returned);
         var rated = periodOrders.Where(o => o.Rating != null).ToList();
         var refundTotal = paid.Sum(o => o.RefundAmount);
+        var validPeriod = periodOrders.Where(o => o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Returned).ToList();
+        var voucherUsed = validPeriod.Where(o => !string.IsNullOrEmpty(o.VoucherCode) && o.VoucherDiscount > 0).ToList();
 
         return Ok(new
         {
@@ -188,6 +199,17 @@ public class AdminController(AppDbContext db, IPasswordHasher<User> hasher, Noti
             paidOrders = paid.Count,
             newOrders = created.Sum(c => c.N),
             newCustomers = await db.Users.CountAsync(u => u.Role == Role.Customer && u.CreatedAt >= a && u.CreatedAt < b),
+            promotions = new
+            {
+                voucherDiscountTotal = voucherUsed.Sum(o => o.VoucherDiscount),
+                voucherOrders = voucherUsed.Count,
+                loyaltyDiscountTotal = validPeriod.Sum(o => o.LoyaltyDiscount),
+                loyaltyOrders = validPeriod.Count(o => o.LoyaltyDiscount > 0),
+                topVouchers = voucherUsed.GroupBy(o => o.VoucherCode)
+                    .Select(g => new { code = g.Key, orders = g.Count(), discount = g.Sum(o => o.VoucherDiscount) })
+                    .OrderByDescending(x => x.orders).ThenByDescending(x => x.discount)
+                    .Take(5),
+            },
             operations = new
             {
                 pendingPickup = openOrders.Count(o => o.Status == OrderStatus.Pending),

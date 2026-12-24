@@ -1,17 +1,18 @@
-import { useCallback, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
 import { dateTime, ENDED, FLOW, localInput, money, PAYMENT, quantityStep, STATUS } from '../format.js'
 import { Avatar, Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
+import { QrScannerModal } from './QrScannerModal.jsx'
 
-function CustomerList({ orders }) {
+function CustomerList({ orders, back }) {
   return (
     <div className="row g-3 g-lg-4">
       {orders.map((o) => (
         <div className="col-md-6 col-xl-4" key={o.id}>
-          <Link className={`card order-card${ENDED.includes(o.status) && o.paymentStatus !== 'Paid' ? ' is-void' : ''}`} to={`/don-hang/${o.id}`}>
+          <Link className={`card order-card${ENDED.includes(o.status) && o.paymentStatus !== 'Paid' ? ' is-void' : ''}`} to={`/don-hang/${o.id}`} state={{ back }}>
             <div className="card-pad d-flex flex-column gap-3 h-100">
               <div className="d-flex justify-content-between align-items-center gap-2">
                 <span className="code fs-5">{o.code}</span>
@@ -43,7 +44,7 @@ function CustomerList({ orders }) {
   )
 }
 
-function StaffTable({ orders }) {
+function StaffTable({ orders, back }) {
   return (
     <div className="card overflow-hidden">
       <div className="table-responsive">
@@ -51,7 +52,7 @@ function StaffTable({ orders }) {
           <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Dịch vụ</th><th>Lịch hẹn</th><th className="text-end">Tổng tiền</th><th>Trạng thái</th><th><span className="visually-hidden">Thao tác</span></th></tr></thead>
           <tbody>
             {orders.map((o) => (
-              <tr key={o.id}>
+              <tr key={o.id} className={o.isOverdue || o.complaintStatus === 'Open' ? 'order-row-urgent' : undefined}>
                 <td data-label="Mã đơn"><span className="code">{o.code}</span></td>
                 <td data-label="Khách"><div className="d-flex align-items-center gap-2"><Avatar name={o.contactName} className="d-none d-xxl-inline-grid" /><div><div className="fw-semibold">{o.contactName}</div><div className="small text-secondary">{o.phone}</div></div></div></td>
                 <td data-label="Dịch vụ" className="small" style={{ minWidth: 120, maxWidth: 210 }}>
@@ -75,7 +76,7 @@ function StaffTable({ orders }) {
                     </div>
                   </div>
                 </td>
-                <td className="text-end"><Link className="btn btn-sm btn-soft text-nowrap ms-auto" to={`/don-hang/${o.id}`}>Xử lý<i className="bi bi-arrow-right" aria-hidden="true" /></Link></td>
+                <td className="text-end"><Link className="btn btn-sm btn-soft text-nowrap ms-auto" to={`/don-hang/${o.id}`} state={{ back }}>Xử lý<i className="bi bi-arrow-right" aria-hidden="true" /></Link></td>
               </tr>
             ))}
           </tbody>
@@ -88,11 +89,12 @@ function StaffTable({ orders }) {
 /** Form tạo đơn trực tiếp tại quầy (Walk-in / POS) cho Nhân viên & Admin. */
 function WalkInModal({ onClose, onCreated }) {
   const { data: services, error } = useFetch('/services')
+  const { data: walkInVouchers } = useFetch('/vouchers/active?walkIn=true')
   const [f, setF] = useState(() => {
     const d = new Date()
     d.setDate(d.getDate() + 1)
     d.setHours(17, 0, 0, 0)
-    return { contactName: '', phone: '', address: '', deliveryAt: localInput(d), note: '', paymentMethod: 'Cash', paidNow: false }
+    return { contactName: '', phone: '', address: '', deliveryAt: localInput(d), note: '', voucherCode: '', paymentMethod: 'Cash', paidNow: false }
   })
   const [picked, setPicked] = useState({})
   const bind = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
@@ -103,9 +105,25 @@ function WalkInModal({ onClose, onCreated }) {
     return next
   })
   const items = services ? services.filter((s) => s.id in picked) : []
-  const total = items.reduce((sum, s) => sum + Math.round(s.price * (Number(picked[s.id]) || 0)), 0)
+  const subtotal = items.reduce((sum, s) => sum + Math.round(s.price * (Number(picked[s.id]) || 0)), 0)
+  const selectedVoucher = (walkInVouchers ?? []).find((v) => v.code === f.voucherCode) ?? null
+  let voucherDiscount = 0
+  let voucherWarn = ''
+  if (selectedVoucher && subtotal > 0) {
+    if (selectedVoucher.minOrderSubtotal > 0 && subtotal < selectedVoucher.minOrderSubtotal) {
+      voucherWarn = `Cần đơn từ ${money(selectedVoucher.minOrderSubtotal)} để áp dụng ${selectedVoucher.code}.`
+    } else if (selectedVoucher.discountType === 'Percent') {
+      const raw = Math.round((subtotal * selectedVoucher.value) / 100)
+      voucherDiscount = selectedVoucher.maxDiscount > 0 ? Math.min(raw, selectedVoucher.maxDiscount) : raw
+    } else {
+      voucherDiscount = selectedVoucher.value
+    }
+    voucherDiscount = Math.min(voucherDiscount, subtotal)
+  }
+  const total = Math.max(0, subtotal - voucherDiscount)
   const submit = async () => {
     if (items.length === 0) throw new Error('Chọn ít nhất 1 dịch vụ.')
+    if (voucherWarn) throw new Error(voucherWarn)
     const order = await api('/orders/walk-in', {
       method: 'POST',
       body: { ...f, items: items.map((s) => ({ serviceId: s.id, quantity: Number(picked[s.id]) })) },
@@ -128,7 +146,7 @@ function WalkInModal({ onClose, onCreated }) {
             <Field className="col-12" label="Ghi chú vết bẩn / yêu cầu riêng" maxLength={500} {...bind('note')} />
           </div>
           <div className="mb-3">
-            <div className="form-label mb-2">Chọn dịch vụ & nhập số lượng/kg đã cân tại quầy (miễn phí giao nhận)</div>
+            <div className="form-label mb-2">Chọn dịch vụ &amp; nhập số lượng/kg đã cân tại quầy (miễn phí giao nhận)</div>
             <div className="d-grid gap-2" style={{ maxHeight: 220, overflowY: 'auto' }}>
               {services.map((s) => {
                 const on = s.id in picked
@@ -148,6 +166,30 @@ function WalkInModal({ onClose, onCreated }) {
                 )
               })}
             </div>
+          </div>
+          <div className="mb-3 p-2 rounded-3 bg-light border">
+            <label className="form-label small mb-1" htmlFor="walkin-voucher">
+              <i className="bi bi-ticket-perforated me-1 text-primary" aria-hidden="true" />
+              Mã giảm giá áp dụng tại quầy
+            </label>
+            {walkInVouchers?.length > 0 ? (
+              <select id="walkin-voucher" className="form-select form-select-sm" value={f.voucherCode} onChange={(e) => setF({ ...f, voucherCode: e.target.value })}>
+                <option value="">Không áp dụng mã</option>
+                {walkInVouchers.map((v) => (
+                  <option key={v.id} value={v.code}>
+                    {v.code} — {v.description || (v.discountType === 'Percent' ? `Giảm ${v.value}%` : `Giảm ${money(v.value)}`)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="small text-secondary">Hiện chưa có mã giảm giá nào được bật áp dụng tại quầy.</div>
+            )}
+            {voucherWarn && <div className="small text-danger mt-1">{voucherWarn}</div>}
+            {voucherDiscount > 0 && (
+              <div className="small text-success fw-semibold mt-1">
+                Đã giảm {money(voucherDiscount)} (tạm tính {money(subtotal)} → còn {money(total)})
+              </div>
+            )}
           </div>
           <label className="form-check mb-3">
             <input type="checkbox" className="form-check-input" checked={f.paidNow} onChange={(e) => setF({ ...f, paidNow: e.target.checked })} />
@@ -177,8 +219,8 @@ function Attention({ value, onPick }) {
       {NEEDS.map(([k, icon, label, tone]) => {
         const n = data?.[k] ?? 0
         return (
-          <button type="button" key={k} className={`attention-item ${n > 0 && k !== 'mine' ? `has-${tone}` : ''}`} aria-pressed={value === k} onClick={() => onPick(value === k ? '' : k)}>
-            <i className={`bi bi-${icon}`} aria-hidden="true" />
+          <button type="button" key={k} className={`attention-item tone-${tone} ${n > 0 ? `has-${tone}` : ''}`} aria-pressed={value === k} onClick={() => onPick(value === k ? '' : k)}>
+            <span className="attention-icon" aria-hidden="true"><i className={`bi bi-${icon}`} /></span>
             <span className="tnum">{data ? n : '…'}</span>
             <small>{label}</small>
           </button>
@@ -191,13 +233,33 @@ function Attention({ value, onPick }) {
 export default function Orders() {
   const { user, notify } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
   const staff = user.role !== 'Customer'
-  const [filter, setFilter] = useState({ status: '', payment: '', q: '', need: '', page: 1 })
+  const filter = {
+    status: params.get('status') || '',
+    payment: params.get('payment') || '',
+    q: params.get('q') || '',
+    need: params.get('need') || '',
+    page: Math.max(1, Number(params.get('page')) || 1),
+  }
   const [walkIn, setWalkIn] = useState(false)
-  const closeWalkIn = useCallback(() => setWalkIn(false), [])
+  const [scanOpen, setScanOpen] = useState(false)
+  const closeWalkIn = () => setWalkIn(false)
+  const closeScan = () => setScanOpen(false)
+  const updateParams = (next) => {
+    const clean = new URLSearchParams()
+    if (next.status) clean.set('status', next.status)
+    if (next.payment) clean.set('payment', next.payment)
+    if (next.q) clean.set('q', next.q)
+    if (next.need) clean.set('need', next.need)
+    if (next.page > 1) clean.set('page', String(next.page))
+    setParams(clean, { replace: true })
+  }
   const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
   const { data, error, reload } = useFetch(`/orders?${query}`, 60000)
-  const change = (patch) => setFilter({ ...filter, page: 1, ...patch })
+  const change = (patch) => updateParams({ ...filter, page: 1, ...patch })
+  const backUrl = location.pathname + location.search
   const all = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
   const filtered = filter.status || filter.payment || filter.q || filter.need
@@ -206,6 +268,7 @@ export default function Orders() {
     <>
       <PageHead eyebrow={staff ? 'Vận hành' : 'Tài khoản'} title={staff ? 'Xử lý đơn hàng' : 'Đơn hàng của tôi'} text={staff ? 'Tiếp nhận, cập nhật tiến độ và xác nhận thanh toán.' : 'Theo dõi tiến độ và thanh toán các đơn bạn đã đặt.'}>
         <button type="button" className="btn btn-outline-primary" onClick={reload}><i className="bi bi-arrow-clockwise" aria-hidden="true" />Làm mới</button>
+        {staff && <button type="button" className="btn btn-soft" onClick={() => setScanOpen(true)}><i className="bi bi-qr-code-scan" aria-hidden="true" />Quét QR</button>}
         {staff
           ? <button type="button" className="btn btn-primary" onClick={() => setWalkIn(true)}><i className="bi bi-shop" aria-hidden="true" />Tạo đơn tại quầy</button>
           : <Link className="btn btn-primary" to="/#bang-gia"><i className="bi bi-plus-lg" aria-hidden="true" />Đặt đơn mới</Link>}
@@ -247,17 +310,18 @@ export default function Orders() {
                 {!staff && !filtered && <Link className="btn btn-primary" to="/">Chọn dịch vụ</Link>}
               </Empty>
             </div>
-          ) : staff ? <StaffTable orders={data.items} /> : <CustomerList orders={data.items} />}
+          ) : staff ? <StaffTable orders={data.items} back={backUrl} /> : <CustomerList orders={data.items} back={backUrl} />}
           {pages > 1 && (
             <nav className="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="Phân trang">
-              <button type="button" className="btn btn-outline-primary btn-sm" disabled={filter.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}><i className="bi bi-chevron-left" aria-hidden="true" />Trước</button>
+              <button type="button" className="btn btn-outline-primary btn-sm" disabled={filter.page <= 1} onClick={() => updateParams({ ...filter, page: filter.page - 1 })}><i className="bi bi-chevron-left" aria-hidden="true" />Trước</button>
               <span className="small fw-semibold">Trang {filter.page}/{pages}</span>
-              <button type="button" className="btn btn-outline-primary btn-sm" disabled={filter.page >= pages} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>Sau<i className="bi bi-chevron-right" aria-hidden="true" /></button>
+              <button type="button" className="btn btn-outline-primary btn-sm" disabled={filter.page >= pages} onClick={() => updateParams({ ...filter, page: filter.page + 1 })}>Sau<i className="bi bi-chevron-right" aria-hidden="true" /></button>
             </nav>
           )}
         </>
       )}
       {walkIn && <WalkInModal onClose={closeWalkIn} onCreated={(o) => { setWalkIn(false); notify(`Đã tạo đơn tại quầy ${o.code}!`); navigate(`/don-hang/${o.id}`) }} />}
+      {scanOpen && <QrScannerModal onClose={closeScan} onFound={(id) => { setScanOpen(false); navigate(`/don-hang/${id}`) }} />}
     </>
   )
 }

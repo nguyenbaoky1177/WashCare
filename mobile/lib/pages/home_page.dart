@@ -20,6 +20,8 @@ import '../widgets/washcare_ui.dart';
 import 'customer_order_detail_page.dart';
 import 'notifications_page.dart';
 import 'order_page.dart';
+import 'support_chat_page.dart';
+import 'vouchers_page.dart';
 
 /// Trang chủ khách hàng: đặt đơn, việc cần xác nhận, đơn đang chạy, bảng giá.
 /// Dữ liệu tự làm mới khi có sự kiện realtime hoặc khi quay lại tab.
@@ -198,6 +200,44 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const PushDeniedCard(),
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _HomeQuickCard(
+                          icon: Icons.confirmation_number_rounded,
+                          title: 'Kho voucher',
+                          subtitle: 'Mã giảm & freeship',
+                          accent: context.isDarkTheme
+                              ? amberAccent
+                              : const Color(0xFFD97706),
+                          tint: context.isDarkTheme
+                              ? amberAccent.withValues(alpha: 0.16)
+                              : const Color(0xFFFFF4DC),
+                          onTap: () => Navigator.push(
+                            context,
+                            washCareRoute(const VouchersPage()),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _HomeQuickCard(
+                          icon: Icons.chat_bubble_rounded,
+                          title: 'Nhắn tin hỗ trợ',
+                          subtitle: 'Tư vấn trực tiếp',
+                          accent: context.accentColor,
+                          tint: context.accentSurface,
+                          onTap: () => Navigator.push(
+                            context,
+                            washCareRoute(const SupportChatPage()),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: HomeOrdersSection(
                     orders: _orders,
@@ -227,6 +267,94 @@ class _HomePageState extends State<HomePage> {
                 SizedBox(height: MediaQuery.paddingOf(context).bottom + 104),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeQuickCard extends StatelessWidget {
+  const _HomeQuickCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.tint,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final Color tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$title, $subtitle',
+      child: WashCareScaleTap(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: context.cardSurface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.cardOutline),
+            boxShadow: context.isDarkTheme
+                ? null
+                : [
+                    BoxShadow(
+                      color: darkBlue.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: context.headingColor,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.mutedColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

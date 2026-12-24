@@ -15,6 +15,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+    public DbSet<OrderMessage> OrderMessages => Set<OrderMessage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -45,6 +47,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<DeviceToken>().HasOne<User>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DeviceToken>().HasIndex(d => d.Token).IsUnique();
         b.Entity<AuditLog>().HasIndex(a => a.At);
+        b.Entity<Voucher>().HasIndex(v => v.Code).IsUnique();
+        b.Entity<OrderMessage>().HasOne(m => m.Order).WithMany().HasForeignKey(m => m.OrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<OrderMessage>().HasIndex(m => new { m.OrderId, m.Id });
+        b.Entity<OrderMessage>().HasIndex(m => new { m.CustomerId, m.OrderId, m.Id });
     }
 }
 

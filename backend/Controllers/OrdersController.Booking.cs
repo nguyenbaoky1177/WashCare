@@ -12,22 +12,43 @@ namespace GiatUi.Api.Controllers;
 /// <summary>Đặt đơn (app và tại quầy), hủy, đổi giờ lấy/giao/trả. Giữ chỗ khung giờ bằng khóa ứng dụng SQL Server.</summary>
 public partial class OrdersController
 {
-    /// <summary>
-    /// Giữ chỗ khung giờ lấy đồ: mở transaction và lấy khóa ứng dụng SQL Server theo khung (sp_getapplock),
-    /// để bước đếm số đơn trong khung và bước ghi đơn diễn ra liền một mạch, không request nào chen vào giữa.
-    /// Mỗi request chỉ giữ một khóa nên không thể deadlock giữa các khóa. Không giới hạn công suất thì không khóa.
-    /// </summary>
-    private async Task<(IDbContextTransaction? Tx, string? Error)> LockSlot(DateTime pickup)
+    private async Task<bool> AcquireAppLock(string resource)
     {
-        if ((await Shop()).MaxPickupsPerHour <= 0) return (null, null);
-        var tx = await db.Database.BeginTransactionAsync();
         var result = new SqlParameter("@r", SqlDbType.Int) { Direction = ParameterDirection.Output };
         await db.Database.ExecuteSqlRawAsync(
             "EXEC @r = sp_getapplock @Resource = @res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000",
-            new SqlParameter("@res", $"pickup-slot:{Schedule.SlotStart(pickup):yyyyMMddHH}"), result);
-        if ((int)result.Value >= 0) return (tx, null);
-        await tx.DisposeAsync();
-        return (null, "Đang có nhiều khách đặt cùng khung giờ này, vui lòng thử lại sau vài giây.");
+            new SqlParameter("@res", resource), result);
+        return (int)result.Value >= 0;
+    }
+
+    /// <summary>
+    /// Giữ chỗ khung giờ lấy đồ và (khi tạo đơn online) khóa ưu đãi theo khách hàng bằng sp_getapplock theo thứ tự cố định
+    /// (loyalty:* → pickup-slot:*) để tránh deadlock, không vượt công suất và không hưởng ưu đãi trùng khi gửi song song.
+    /// </summary>
+    private async Task<(IDbContextTransaction? Tx, string? Error)> LockSlot(DateTime pickup, int? loyaltyCustomerId = null, string? voucherCode = null)
+    {
+        var s = await Shop();
+        var needLoyalty = loyaltyCustomerId is not null && s.LoyaltyEveryOrders > 0 && s.LoyaltyDiscountAmount > 0;
+        var needSlot = s.MaxPickupsPerHour > 0;
+        var needVoucher = !string.IsNullOrWhiteSpace(voucherCode);
+        if (!needLoyalty && !needSlot && !needVoucher) return (null, null);
+        var tx = await db.Database.BeginTransactionAsync();
+        if (needLoyalty && !await AcquireAppLock($"loyalty:{loyaltyCustomerId!.Value}"))
+        {
+            await tx.DisposeAsync();
+            return (null, "Hệ thống đang xử lý đơn khác của bạn, vui lòng thử lại sau vài giây.");
+        }
+        if (needSlot && !await AcquireAppLock($"pickup-slot:{Schedule.SlotStart(pickup):yyyyMMddHH}"))
+        {
+            await tx.DisposeAsync();
+            return (null, "Đang có nhiều khách đặt cùng khung giờ này, vui lòng thử lại sau vài giây.");
+        }
+        if (needVoucher && !await AcquireAppLock($"voucher:{voucherCode!.Trim().ToUpperInvariant()}"))
+        {
+            await tx.DisposeAsync();
+            return (null, "Mã giảm giá đang được nhiều người áp dụng cùng lúc, vui lòng thử lại.");
+        }
+        return (tx, null);
     }
 
     /// <summary>Công suất giao nhận: khung giờ đã đủ số đơn chờ lấy thì từ chối và gợi ý khung trống gần nhất. Gọi sau LockSlot.</summary>
@@ -67,7 +88,8 @@ public partial class OrdersController
 
         if (Schedule.CheckDelivery(r.PickupAt, r.DeliveryAt, services.Values.Max(s => s.EstimatedHours)) is { } deliveryError) return Fail(deliveryError);
 
-        var (slotTx, lockError) = await LockSlot(r.PickupAt);
+        var voucherCode = r.VoucherCode?.Trim().ToUpperInvariant() ?? "";
+        var (slotTx, lockError) = await LockSlot(r.PickupAt, userId, voucherCode);
         await using var _ = slotTx;
         if (lockError is not null) return Fail(lockError);
         // Bản gửi lại đã chờ khóa trong lúc bản đầu ghi đơn: trả lại đơn đó thay vì báo khung kín.
@@ -101,8 +123,26 @@ public partial class OrdersController
             }
         }
         Pricing.Apply(order, settings);
-        await AddHistory(order, "Đặt đơn online");
+        if (!string.IsNullOrEmpty(voucherCode))
+        {
+            var voucher = await db.Vouchers.FirstOrDefaultAsync(v => v.Code == voucherCode);
+            if (voucher is null) return Fail("Mã giảm giá không tồn tại.");
+            var (vDiscount, vError) = Pricing.CalculateVoucher(voucher, order.Subtotal, order.ShippingFee, DateTime.Now);
+            if (vError is not null) return Fail(vError);
+            order.VoucherCode = voucher.Code;
+            order.VoucherDiscount = vDiscount;
+            voucher.UsedCount++;
+            Pricing.Apply(order, settings);
+        }
+        await AddHistory(order, string.IsNullOrEmpty(order.VoucherCode) ? "Đặt đơn online" : $"Đặt đơn online (áp dụng mã {order.VoucherCode})");
         db.Orders.Add(order);
+        // Khách đăng nhập Google lần đầu chưa có SĐT/địa chỉ: tự lưu lại từ đơn đầu tiên để lần sau không phải nhập lại.
+        var customer = await db.Users.FindAsync(userId);
+        if (customer is not null)
+        {
+            if (string.IsNullOrWhiteSpace(customer.Phone)) customer.Phone = order.Phone;
+            if (string.IsNullOrWhiteSpace(customer.Address)) customer.Address = order.Address;
+        }
         try
         {
             await db.SaveChangesAsync();
@@ -264,15 +304,33 @@ public partial class OrdersController
             order.Items.Add(new OrderItem { ServiceId = s.Id, ServiceName = s.Name, Unit = s.Unit, UnitPrice = s.Price, Quantity = item.Quantity, EstimatedQuantity = item.Quantity });
         }
         Pricing.Apply(order, 0, 0);
+        var voucherCode = r.VoucherCode?.Trim().ToUpperInvariant() ?? "";
+        await using var vTx = string.IsNullOrEmpty(voucherCode) ? null : await db.Database.BeginTransactionAsync();
+        if (!string.IsNullOrEmpty(voucherCode))
+        {
+            if (!await AcquireAppLock($"voucher:{voucherCode}"))
+                return Fail("Mã giảm giá đang được áp dụng cùng lúc, vui lòng thử lại.");
+            var voucher = await db.Vouchers.FirstOrDefaultAsync(v => v.Code == voucherCode);
+            if (voucher is null) return Fail("Mã giảm giá không tồn tại.");
+            var (vDiscount, vError) = Pricing.CalculateVoucher(voucher, order.Subtotal, 0, now, isWalkIn: true);
+            if (vError is not null) return Fail(vError);
+            order.VoucherCode = voucher.Code;
+            order.VoucherDiscount = vDiscount;
+            voucher.UsedCount++;
+            Pricing.Apply(order, 0, 0);
+        }
         if (r.PaidNow)
         {
             order.PaymentStatus = PaymentStatus.Paid;
             order.PaidAt = now;
+            order.PaidByUserId = User.Id();
             order.PaidByName = await MyName();
         }
-        await AddHistory(order, $"Nhận đơn tại quầy (đã cân/đếm trực tiếp, tổng {order.Total:#,0}đ){(r.PaidNow ? " · Đã thanh toán ngay" : "")}");
+        var vNote = string.IsNullOrEmpty(order.VoucherCode) ? "" : $" · Mã {order.VoucherCode} (-{order.VoucherDiscount:#,0}đ)";
+        await AddHistory(order, $"Nhận đơn tại quầy (đã cân/đếm trực tiếp, tổng {order.Total:#,0}đ){vNote}{(r.PaidNow ? " · Đã thanh toán ngay" : "")}");
         db.Orders.Add(order);
         await db.SaveChangesAsync();
+        if (vTx is not null) await vTx.CommitAsync();
         return Ok(OrderViews.Detail(order));
     }
 }
