@@ -93,14 +93,16 @@ class HomeHeader extends StatelessWidget {
                     backgroundColor: amberAccent,
                     foregroundColor: amberInk,
                     minimumSize: const Size(0, 52),
-                    textStyle: const TextStyle(
+                  ),
+                  onPressed: onOrder,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
+                    'Đặt đơn mới',
+                    style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  onPressed: onOrder,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Đặt đơn mới'),
                 ),
               ),
               const SizedBox(width: 10),
