@@ -58,8 +58,7 @@ class _OrderPageState extends State<OrderPage> {
   final _noteCtrl = TextEditingController();
   final _voucherCtrl = TextEditingController();
   List<Map<String, dynamic>> _activeVouchers = [];
-  String _appliedVoucherCode = '';
-  double _voucherDiscount = 0;
+  Map<String, dynamic>? _voucher;
   bool _applyingVoucher = false;
 
   List<ServiceModel> _services = [];
@@ -129,6 +128,9 @@ class _OrderPageState extends State<OrderPage> {
       final profile = results[0] as ProfileModel?;
       _savedAddresses = results[4] as List<AddressModel>;
       _activeVouchers = results[5] as List<Map<String, dynamic>>;
+      // Mã chọn từ Kho voucher: áp dụng luôn, khách không phải bấm lại.
+      final wanted = widget.initialVoucherCode.trim().toUpperCase();
+      _voucher ??= _activeVouchers.where((v) => v['code'] == wanted).firstOrNull;
       final defaultAddr =
           _savedAddresses.where((a) => a.isDefault).firstOrNull ??
           _savedAddresses.firstOrNull;
@@ -213,6 +215,25 @@ class _OrderPageState extends State<OrderPage> {
       ? _loyalty!.discountAmount.clamp(0, _subtotal + _shippingFee)
       : 0;
 
+  String get _appliedVoucherCode => _voucher?['code']?.toString() ?? '';
+
+  /// Mức giảm theo tạm tính hiện tại, cùng công thức Pricing.VoucherAmount ở máy chủ.
+  double get _voucherDiscount {
+    final v = _voucher;
+    if (v == null || _subtotal <= 0) return 0;
+    double n(String key) => (v[key] as num?)?.toDouble() ?? 0;
+    if (_subtotal < n('minOrderSubtotal')) return 0;
+    var d = switch (v['discountType']) {
+      'FreeShip' => _shippingFee,
+      'Percent' => (_subtotal * n('value') / 100).roundToDouble(),
+      _ => n('value'),
+    };
+    if (v['discountType'] == 'Percent' && n('maxDiscount') > 0) {
+      d = min(d, n('maxDiscount'));
+    }
+    return min(d, _subtotal + _shippingFee);
+  }
+
   double get _finalTotal =>
       (_subtotal + _shippingFee - _loyaltyDiscount - _voucherDiscount)
           .clamp(0, double.infinity);
@@ -228,19 +249,14 @@ class _OrderPageState extends State<OrderPage> {
         shippingFee: _shippingFee,
       );
       if (!mounted) return;
-      final d = (res['discount'] as num?)?.toDouble() ?? 0;
       setState(() {
-        _appliedVoucherCode = res['code']?.toString() ?? code;
+        _voucher = res;
         _voucherCtrl.text = _appliedVoucherCode;
-        _voucherDiscount = d;
       });
-      _snack('Đã áp dụng mã $_appliedVoucherCode (-${_money(d)}).');
+      _snack('Đã áp dụng mã $_appliedVoucherCode (-${_money(_voucherDiscount)}).');
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _appliedVoucherCode = '';
-        _voucherDiscount = 0;
-      });
+      setState(() => _voucher = null);
       _snack(e.message);
     } finally {
       if (mounted) setState(() => _applyingVoucher = false);
@@ -441,7 +457,7 @@ class _OrderPageState extends State<OrderPage> {
         items: items,
         paymentMethod: _paymentMethod,
         idempotencyKey: _idemKey,
-        voucherCode: _appliedVoucherCode,
+        voucherCode: _voucherDiscount > 0 ? _appliedVoucherCode : '',
       );
       await OrderService.clearOrderKey();
       if (_saveAddress && _addressIsNew) {
@@ -870,8 +886,7 @@ class _OrderPageState extends State<OrderPage> {
                                 if (_appliedVoucherCode.isNotEmpty)
                                   OutlinedButton(
                                     onPressed: () => setState(() {
-                                      _appliedVoucherCode = '';
-                                      _voucherDiscount = 0;
+                                      _voucher = null;
                                       _voucherCtrl.clear();
                                     }),
                                     child: const Text('Bỏ mã'),
@@ -885,6 +900,21 @@ class _OrderPageState extends State<OrderPage> {
                                   ),
                               ],
                             ),
+                            if (_voucher != null &&
+                                _subtotal > 0 &&
+                                _voucherDiscount == 0) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                _voucher!['discountType'] == 'FreeShip' &&
+                                        _shippingFee == 0
+                                    ? 'Đơn đã được miễn phí giao nhận, không cần mã $_appliedVoucherCode.'
+                                    : 'Cần đơn từ ${_money((_voucher!['minOrderSubtotal'] as num?)?.toDouble() ?? 0)} để áp dụng $_appliedVoucherCode. Mã chưa được tính vào đơn.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
                             if (_activeVouchers.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               SizedBox(

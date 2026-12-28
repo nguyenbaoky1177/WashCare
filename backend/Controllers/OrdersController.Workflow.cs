@@ -3,6 +3,7 @@ using GiatUi.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace GiatUi.Api.Controllers;
 
@@ -89,16 +90,37 @@ public partial class OrdersController
         return await ChangeStatus(o, OrderStatus.Done, $"{DeliveryFailedNote} (lần {o.DeliveryFailCount}): {r.Note.Trim()}. Vui lòng chọn lại giờ giao hoặc gọi tiệm");
     }
 
+    /// <summary>
+    /// Hủy đơn trả lại lượt dùng mã, khôi phục đơn đã hủy thì tính lại. Cùng khóa với lúc đặt đơn để không đếm sai khi chạy song song.
+    /// Nơi gọi phải commit transaction trả về sau khi lưu đơn.
+    /// </summary>
+    private async Task<IDbContextTransaction?> SyncVoucherUse(Order o, OrderStatus to)
+    {
+        var delta = (o.Status == OrderStatus.Cancelled ? 1 : 0) - (to == OrderStatus.Cancelled ? 1 : 0);
+        if (delta == 0 || string.IsNullOrEmpty(o.VoucherCode)) return null;
+        var tx = await db.Database.BeginTransactionAsync();
+        if (!await AcquireAppLock($"voucher:{o.VoucherCode}"))
+        {
+            await tx.DisposeAsync();
+            throw new TimeoutException("Không lấy được khóa mã giảm giá.");
+        }
+        await db.Vouchers.Where(v => v.Code == o.VoucherCode && v.UsedCount + delta >= 0)
+            .ExecuteUpdateAsync(u => u.SetProperty(v => v.UsedCount, v => v.UsedCount + delta));
+        return tx;
+    }
+
     private async Task<IActionResult> ChangeStatus(Order o, OrderStatus to, string? note)
     {
         if (OrderFlow.CheckTransition(o, to) is { } error) return Fail(error);
         ApplyRowVersion(o);
+        await using var tx = await SyncVoucherUse(o, to);
         var from = o.Status;
         o.Status = to;
         var text = string.IsNullOrWhiteSpace(note) ? DefaultNote(to) : note.Trim();
         await AddHistory(o, text);
         if (EventFor(from, to) is { } e) await Notify(o, e, text);
         await db.SaveChangesAsync();
+        if (tx is not null) await tx.CommitAsync();
         return Ok(OrderViews.Detail(o));
     }
 
@@ -127,7 +149,19 @@ public partial class OrdersController
         }
         if (itemCount != null) o.ItemCount = itemCount;
         var settings = await Shop();
-        Pricing.Apply(o, o.AppliedShippingFee ?? settings.ShippingFee, o.AppliedFreeShipFrom ?? settings.FreeShipFrom);
+        var (shipFee, freeFrom) = (o.AppliedShippingFee ?? settings.ShippingFee, o.AppliedFreeShipFrom ?? settings.FreeShipFrom);
+        Pricing.Apply(o, shipFee, freeFrom);
+        // Số lượng đổi thì mức giảm phải tính lại theo tạm tính mới; số lượng giữ nguyên thì giữ đúng giá khách đã đặt.
+        var voucherText = "";
+        if (changes.Count > 0 && !string.IsNullOrEmpty(o.VoucherCode)
+            && await db.Vouchers.AsNoTracking().FirstOrDefaultAsync(v => v.Code == o.VoucherCode) is { } voucher)
+        {
+            var before = o.VoucherDiscount;
+            o.VoucherDiscount = Pricing.VoucherAmount(voucher, o.Subtotal, o.ShippingFee);
+            Pricing.Apply(o, shipFee, freeFrom);
+            if (o.VoucherDiscount != before)
+                voucherText = o.VoucherDiscount > 0 ? $". Mã {o.VoucherCode} giảm {o.VoucherDiscount:#,0}đ" : $". Mã {o.VoucherCode} không còn đủ điều kiện giảm";
+        }
         // Không có dịch vụ theo kg và đếm đúng như khách đặt: giá không đổi so với lúc khách đặt nên giặt luôn.
         var sameAsOrdered = o.Status == OrderStatus.Received && o.Items.All(i => i.Unit != "kg" && i.Quantity == i.EstimatedQuantity);
         var wasQuoted = o.Status == OrderStatus.Quoted;
@@ -137,7 +171,7 @@ public partial class OrdersController
         var countText = itemCount != null ? $" ({itemCount} món)" : "";
         var note = sameAsOrdered
             ? $"Đã kiểm tra{countText}, đúng số lượng khách đặt. Tổng {o.Total:#,0}đ. Tiệm bắt đầu giặt"
-            : $"{(weighing ? "Báo giá sau khi cân/đếm" : "Cập nhật số lượng")}{countText}{(changes.Count > 0 ? ": " + string.Join(", ", changes) : "")}. Tổng {o.Total:#,0}đ{(weighing ? ". Chờ khách xác nhận" : "")}";
+            : $"{(weighing ? "Báo giá sau khi cân/đếm" : "Cập nhật số lượng")}{countText}{(changes.Count > 0 ? ": " + string.Join(", ", changes) : "")}{voucherText}. Tổng {o.Total:#,0}đ{(weighing ? ". Chờ khách xác nhận" : "")}";
         await AddHistory(o, note);
         await db.SaveChangesAsync();
         return Ok(OrderViews.Detail(o));

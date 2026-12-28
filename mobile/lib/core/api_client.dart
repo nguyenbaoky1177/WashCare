@@ -122,6 +122,12 @@ class ApiClient extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// API tài khoản cần đăng nhập thì được gia hạn phiên; đăng nhập/đăng ký/đăng xuất thì không.
+  static bool _canRefresh(String path) =>
+      !path.startsWith('/auth/') ||
+      const {'/auth/me', '/auth/loyalty', '/auth/change-password'}
+          .contains(path);
+
   Future<bool> _tryRefresh() {
     final rt = _refreshToken;
     if (rt == null || rt.isEmpty) return Future.value(false);
@@ -220,7 +226,7 @@ class ApiClient extends ChangeNotifier {
     if (response.statusCode == 401 &&
         _token != null &&
         !retried &&
-        !path.startsWith('/auth/')) {
+        _canRefresh(path)) {
       if (await _tryRefresh()) {
         return request(
           path,

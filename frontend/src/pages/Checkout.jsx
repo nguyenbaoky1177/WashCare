@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
-import { dateTime, localInput, METHOD, money, quantityStep } from '../format.js'
+import { dateTime, localInput, METHOD, money, quantityStep, voucherAmount } from '../format.js'
 import { CardTitle, Empty, Field, Form, Loading, Modal, PageHead, ServiceImage } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
 
@@ -42,12 +42,11 @@ export default function Checkout() {
   const { data: activeVouchers } = useFetch('/vouchers/active')
   const navigate = useNavigate()
   const [saveAddr, setSaveAddr] = useState(true)
-  const [voucherInput, setVoucherInput] = useState(() => {
-    const saved = sessionStorage.getItem('washcare_voucher') || ''
-    if (saved) sessionStorage.removeItem('washcare_voucher')
-    return saved
-  })
-  const [appliedVoucher, setAppliedVoucher] = useState(null)
+  // Mã chọn từ Kho voucher: giữ tới khi đặt xong hoặc khách bỏ mã, và tự áp dụng khi danh sách mã tải về.
+  const [savedCode] = useState(() => sessionStorage.getItem('washcare_voucher') || '')
+  const [voucherInput, setVoucherInput] = useState(savedCode)
+  const [chosenVoucher, setAppliedVoucher] = useState()
+  const appliedVoucher = chosenVoucher === undefined ? activeVouchers?.find((v) => v.code === savedCode) ?? null : chosenVoucher
   const [voucherBusy, setVoucherBusy] = useState(false)
   const [form, setForm] = useState(() => {
     const tomorrow = new Date()
@@ -88,7 +87,8 @@ export default function Checkout() {
   const subtotal = lines.reduce((sum, s) => sum + amount(s), 0)
   const shipping = shop.freeShipFrom > 0 && subtotal >= shop.freeShipFrom ? 0 : shop.shippingFee
   const loyaltyDiscount = loyalty?.eligible ? Math.min(loyalty.discountAmount, subtotal + shipping) : 0
-  const voucherDiscount = appliedVoucher ? Math.min(appliedVoucher.discount || 0, Math.max(0, subtotal + shipping - loyaltyDiscount)) : 0
+  const voucher = voucherAmount(appliedVoucher, subtotal, shipping)
+  const voucherDiscount = Math.min(voucher.discount, Math.max(0, subtotal + shipping - loyaltyDiscount))
   const grandTotal = Math.max(0, subtotal + shipping - loyaltyDiscount - voucherDiscount)
   const weighed = lines.some((s) => s.unit === 'kg')
   const approx = weighed ? '≈ ' : ''
@@ -123,9 +123,10 @@ export default function Checkout() {
     const order = await api('/orders', {
       method: 'POST',
       headers: { 'Idempotency-Key': idemKey },
-      body: { ...form, voucherCode: appliedVoucher?.code || '', pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
+      body: { ...form, voucherCode: voucher.discount > 0 ? appliedVoucher.code : '', pickupAt, deliveryAt: delivery, items: lines.map((s) => ({ serviceId: s.id, quantity: Number(cart[s.id]) })) },
     })
     setCart({})
+    sessionStorage.removeItem('washcare_voucher')
     const known = book?.some((a) => a.fullAddress.trim().toLowerCase() === form.address.trim().toLowerCase())
     if (saveAddr && !known) await api('/addresses', { method: 'POST', body: { recipientName: form.contactName, phone: form.phone, fullAddress: form.address } }).catch(() => {})
     notify(`Đặt đơn ${order.code} thành công!`)
@@ -216,11 +217,12 @@ export default function Checkout() {
                   onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
                 />
                 {appliedVoucher ? (
-                  <button type="button" className="btn btn-outline-secondary btn-sm text-nowrap" onClick={() => { setAppliedVoucher(null); setVoucherInput('') }}>Bỏ mã</button>
+                  <button type="button" className="btn btn-outline-secondary btn-sm text-nowrap" onClick={() => { setAppliedVoucher(null); setVoucherInput(''); sessionStorage.removeItem('washcare_voucher') }}>Bỏ mã</button>
                 ) : (
                   <button type="button" className="btn btn-soft btn-sm text-nowrap" disabled={voucherBusy || !voucherInput.trim()} onClick={() => applyVoucher()}>Áp dụng</button>
                 )}
               </div>
+              {voucher.warn && <div className="small text-danger mt-1" role="status">{voucher.warn} Mã chưa được tính vào đơn.</div>}
               {activeVouchers?.length > 0 && (
                 <div className="voucher-chips mt-2">
                   {activeVouchers.slice(0, 4).map((v) => (

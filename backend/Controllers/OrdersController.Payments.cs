@@ -137,6 +137,7 @@ public partial class OrdersController
             return Fail("Không thể đặt trạng thái Hoàn thành cho đơn chưa thanh toán.");
         ApplyRowVersion(o);
         var notes = new List<string>();
+        await using var tx = await SyncVoucherUse(o, targetStatus);
         if (r.Status is { } to && to != o.Status)
         {
             notes.Add($"đổi trạng thái {o.Status} → {to}");
@@ -154,6 +155,7 @@ public partial class OrdersController
         await AddHistory(o, $"[Admin hoàn tác] {string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
         db.Audit(User, o.History[^1].ChangedBy, "order.override", "Order", o.Code, $"{string.Join("; ", notes)}. Lý do: {r.Reason.Trim()}");
         await db.SaveChangesAsync();
+        if (tx is not null) await tx.CommitAsync();
         return Ok(OrderViews.Detail(o));
     }
 

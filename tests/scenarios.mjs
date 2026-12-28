@@ -30,3 +30,21 @@ const tmp=(await j('/services',{method:'POST',t:admin,body:{name:'DV tạm '+Dat
 const [,tmpAfter]=await j('/services/all',{t:admin}); const still=tmpAfter.find(s=>s.id===tmp.id)
 ;[,q]=await j('/orders/'+o.id,{t:cust}); R('S27','xóa dịch vụ đang dùng:',c,still?`-> dịch vụ còn, isActive=${still.isActive}`:'-> đã xóa hẳn','; đơn vẫn hiện:',q.items[0].serviceName)
 ;[c,q]=await place([{serviceId:tmp.id,quantity:3}]); R('    ','đặt đơn mới với dịch vụ đã ngừng:',c,q.message)
+// S28: mã giảm giá tính lại theo cân thực tế; hủy đơn trả lại lượt dùng
+const must=(ok,m)=>{if(!ok){process.exitCode=1;R('LỖI',m)}}
+const vc=async(b)=>(await j('/vouchers',{method:'POST',t:admin,body:{code:'KB'+Math.random().toString(36).slice(2,8).toUpperCase(),description:'Kịch bản',value:0,minOrderSubtotal:0,maxDiscount:0,maxUses:1,isActive:true,...b}}))[1]
+const used=async(v)=>(await j('/vouchers',{t:admin}))[1].find(x=>x.id===v.id).usedCount
+const withV=(v,n)=>j('/orders',{method:'POST',t:cust,body:{contactName:'KB',phone:'0912345678',address:'1 Test',pickupAt:at(1,10),deliveryAt:at(3,10),paymentMethod:'Cash',voucherCode:v.code,items:[{serviceId:kg.id,quantity:n}]}})
+const weigh=async(o,n)=>{await j(`/orders/${o.id}/status`,{method:'POST',t:staff,body:{status:'Received'}});return (await j(`/orders/${o.id}/items?itemCount=5`,{method:'PUT',t:staff,body:[{serviceId:kg.id,quantity:n}]}))[1]}
+const vs=[await vc({discountType:'Fixed',value:50000,minOrderSubtotal:kg.price*7}),await vc({discountType:'Percent',value:50}),await vc({discountType:'FreeShip'})]
+for(const [v,a,b,want] of [[vs[0],8,2,0],[vs[1],4,3,kg.price*1.5],[vs[2],3,30,0]]){
+  const [c1,x]=await withV(v,a),y=c1===200?await weigh(x,b):x; R('S28',`${v.discountType}: ${a}kg giảm ${x.voucherDiscount} -> cân ${b}kg giảm`,y.voucherDiscount,'tổng',y.total)
+  must(y.voucherDiscount===want,`mong đợi giảm ${want}`)
+  if(v===vs[0]){const z=(await j(`/orders/${x.id}/items?itemCount=5`,{method:'PUT',t:staff,body:[{serviceId:kg.id,quantity:8}]}))[1]; must(z.voucherDiscount===50000,'cân lại 8kg phải được giảm lại 50000')}
+}
+const once=await vc({discountType:'Fixed',value:10000}); const [,h1]=await withV(once,3); must(await used(once)===1,'đặt đơn phải trừ 1 lượt')
+;[c]=await withV(once,3); must(c===400,'mã 1 lượt không được dùng lần 2')
+await Promise.all([1,2,3].map(()=>j(`/orders/${h1.id}/cancel`,{method:'POST',t:cust}))); R('    ','hủy đơn (bấm 3 lần cùng lúc), lượt đã dùng còn:',await used(once)); must(await used(once)===0,'hủy phải trả đúng 1 lượt')
+const ov=(s)=>j(`/orders/${h1.id}/override`,{method:'POST',t:admin,body:{status:s,reason:'Kịch bản'}})
+await ov('Pending'); must(await used(once)===1,'khôi phục đơn hủy phải tính lại lượt'); await ov('Cancelled'); must(await used(once)===0,'hủy lại phải trả lượt')
+;[c]=await withV(once,3); must(c===200,'mã phải dùng lại được sau khi hủy')

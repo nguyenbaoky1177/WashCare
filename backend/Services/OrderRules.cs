@@ -25,18 +25,23 @@ public static class Pricing
         if (v.MinOrderSubtotal > 0 && subtotal < v.MinOrderSubtotal)
             return (0, $"Đơn cần tối thiểu {v.MinOrderSubtotal:#,0}đ để áp dụng mã {v.Code}.");
 
-        decimal discount = v.DiscountType switch
+        if (v.DiscountType == VoucherType.FreeShip && shippingFee <= 0)
+            return (0, "Đơn này đã được miễn phí giao nhận rồi.");
+        return (VoucherAmount(v, subtotal, shippingFee), null);
+    }
+
+    /// <summary>Số tiền giảm theo tạm tính hiện tại, 0 nếu chưa đạt mức tối thiểu. Không xét hạn dùng/lượt dùng vì đơn đã giữ mã từ lúc đặt.</summary>
+    public static decimal VoucherAmount(Voucher v, decimal subtotal, decimal shippingFee)
+    {
+        if (subtotal < v.MinOrderSubtotal) return 0;
+        var discount = v.DiscountType switch
         {
             VoucherType.FreeShip => shippingFee,
             VoucherType.Percent => Math.Round(subtotal * v.Value / 100m, 0, MidpointRounding.AwayFromZero),
             _ => v.Value,
         };
-        if (v.DiscountType == VoucherType.Percent && v.MaxDiscount > 0 && discount > v.MaxDiscount)
-            discount = v.MaxDiscount;
-        discount = Math.Clamp(discount, 0, subtotal + shippingFee);
-        if (v.DiscountType == VoucherType.FreeShip && shippingFee <= 0)
-            return (0, "Đơn này đã được miễn phí giao nhận rồi.");
-        return (discount, null);
+        if (v.DiscountType == VoucherType.Percent && v.MaxDiscount > 0) discount = Math.Min(discount, v.MaxDiscount);
+        return Math.Clamp(discount, 0, subtotal + shippingFee);
     }
 
     /// <summary>Trả về thông báo lỗi nếu số lượng không hợp lệ, ngược lại null.</summary>

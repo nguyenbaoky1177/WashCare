@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { useApp } from '../app-context.js'
-import { dateTime, ENDED, FLOW, localInput, money, PAYMENT, quantityStep, STATUS } from '../format.js'
+import { dateTime, ENDED, FLOW, localInput, money, PAYMENT, quantityStep, STATUS, voucherAmount } from '../format.js'
 import { Avatar, Empty, Field, Form, Loading, Modal, PageHead, PaymentBadge, StatusBadge } from '../ui.jsx'
 import { useFetch } from '../useFetch.js'
 import { QrScannerModal } from './QrScannerModal.jsx'
@@ -107,19 +107,7 @@ function WalkInModal({ onClose, onCreated }) {
   const items = services ? services.filter((s) => s.id in picked) : []
   const subtotal = items.reduce((sum, s) => sum + Math.round(s.price * (Number(picked[s.id]) || 0)), 0)
   const selectedVoucher = (walkInVouchers ?? []).find((v) => v.code === f.voucherCode) ?? null
-  let voucherDiscount = 0
-  let voucherWarn = ''
-  if (selectedVoucher && subtotal > 0) {
-    if (selectedVoucher.minOrderSubtotal > 0 && subtotal < selectedVoucher.minOrderSubtotal) {
-      voucherWarn = `Cần đơn từ ${money(selectedVoucher.minOrderSubtotal)} để áp dụng ${selectedVoucher.code}.`
-    } else if (selectedVoucher.discountType === 'Percent') {
-      const raw = Math.round((subtotal * selectedVoucher.value) / 100)
-      voucherDiscount = selectedVoucher.maxDiscount > 0 ? Math.min(raw, selectedVoucher.maxDiscount) : raw
-    } else {
-      voucherDiscount = selectedVoucher.value
-    }
-    voucherDiscount = Math.min(voucherDiscount, subtotal)
-  }
+  const { discount: voucherDiscount, warn: voucherWarn } = voucherAmount(selectedVoucher, subtotal)
   const total = Math.max(0, subtotal - voucherDiscount)
   const submit = async () => {
     if (items.length === 0) throw new Error('Chọn ít nhất 1 dịch vụ.')

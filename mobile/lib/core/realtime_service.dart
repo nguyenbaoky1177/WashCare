@@ -60,6 +60,12 @@ class RealtimeService {
       await conn.start();
     } catch (e) {
       debugPrint('Realtime connect failed: $e');
+      // Lần đầu có thể hỏng do token vừa hết hạn hoặc mất mạng; thư viện chỉ tự nối lại khi đã từng nối được.
+      Future.delayed(const Duration(seconds: 15), () {
+        if (_conn != conn) return;
+        _conn = null;
+        start();
+      });
     }
   }
 

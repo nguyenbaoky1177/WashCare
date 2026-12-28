@@ -26,6 +26,9 @@ async function tryRefresh() {
   return refreshing
 }
 
+// API tài khoản cần đăng nhập thì được gia hạn phiên; đăng nhập/đăng ký/đăng xuất thì không.
+const canRefresh = (path) => !path.startsWith('/auth/') || /^\/auth\/(me|loyalty|change-password)$/.test(path)
+
 export async function api(path, { method = 'GET', body, headers: extra, _retried = false } = {}) {
   const token = getToken()
   const form = body instanceof FormData
@@ -40,7 +43,7 @@ export async function api(path, { method = 'GET', body, headers: extra, _retried
   } catch {
     throw new Error('Không kết nối được WashCare. Hãy kiểm tra mạng rồi thử lại.')
   }
-  if (res.status === 401 && token && !_retried && !path.startsWith('/auth/')) {
+  if (res.status === 401 && token && !_retried && canRefresh(path)) {
     if (await tryRefresh()) return api(path, { method, body, headers: extra, _retried: true })
   }
   const data = await res.json().catch(() => null)

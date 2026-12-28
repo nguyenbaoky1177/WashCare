@@ -40,6 +40,22 @@ public class VoucherPricingTests
     }
 
     [Fact]
+    public void VoucherAmount_FollowsActualWeight()
+    {
+        var fixedV = new Voucher { DiscountType = VoucherType.Fixed, Value = 50000, MinOrderSubtotal = 100000 };
+        Assert.Equal(50000, Pricing.VoucherAmount(fixedV, 150000, 0));
+        Assert.Equal(0, Pricing.VoucherAmount(fixedV, 30000, 15000));
+        var percent = new Voucher { DiscountType = VoucherType.Percent, Value = 50, MaxDiscount = 60000 };
+        Assert.Equal(37500, Pricing.VoucherAmount(percent, 75000, 15000));
+        Assert.Equal(60000, Pricing.VoucherAmount(percent, 200000, 0));
+        var ship = new Voucher { DiscountType = VoucherType.FreeShip };
+        Assert.Equal(0, Pricing.VoucherAmount(ship, 300000, 0));
+        // Mã hết hạn hoặc hết lượt sau khi khách đặt vẫn giữ cho đơn đó.
+        var used = new Voucher { DiscountType = VoucherType.Fixed, Value = 10000, MaxUses = 1, UsedCount = 1, ExpiresAt = Now.AddDays(-1) };
+        Assert.Equal(10000, Pricing.VoucherAmount(used, 50000, 15000));
+    }
+
+    [Fact]
     public void Voucher_RejectsExpiredExhaustedInactiveOrBelowMin()
     {
         var expired = new Voucher { Code = "EXP", DiscountType = VoucherType.Fixed, Value = 10000, ExpiresAt = Now.AddMinutes(-1), IsActive = true };
